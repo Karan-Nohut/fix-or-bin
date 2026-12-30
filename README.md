@@ -56,4 +56,4 @@ python -m pytest --cov=src --cov-fail-under=80
 ```
 
 ## Data
-Repair records come from the [Open Repair Alliance](https://openrepair.org/), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The data is not stored in this repository.
+Real repair records will come from the [Open Repair Alliance](https://openrepair.org/), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are not stored in this repository. The small sample file here uses the same columns, but every record in it is made up.
