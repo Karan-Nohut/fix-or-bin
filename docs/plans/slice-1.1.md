@@ -79,6 +79,10 @@ Messages do not repeat what the person typed. Output is plain ASCII, so it canno
 - The file must have all of these columns; extra ones are allowed: `id, data_provider, country, partner_product_category, product_category, product_category_id, brand, year_of_manufacture, product_age, repair_status, repair_barrier_if_end_of_life, group_identifier, event_date, problem`
 - A row is rejected if its `id` or `product_category` is empty, its `id` was already used by an accepted row, its `repair_status` is not one of the four values, its `event_date` is not a real `YYYY-MM-DD` date, or it has the wrong number of fields.
 - Each rejected row is logged as a warning with its line number and reason, never its contents. The total is logged too.
+- The five items match the `product_category` values `Lamp`, `Vacuum`, `Laptop`, `Toaster` and `Kettle` exactly. Slice 1.2 must check these against the real data.
+- `repair_status` must match exactly, including capitals. An `id` or `product_category` of only spaces counts as empty.
+- Blank lines are ignored. A completely empty file is reported as missing its columns.
+- With one rejected row, the line reads `Skipped 1 unusable row.`
 - A valid row for another product, such as a microwave, is loaded but never shown.
 - Records from every country are counted. Whether that helps UK items is an open question in the PRD.
 - UTF-8 with or without a byte-order mark works.
