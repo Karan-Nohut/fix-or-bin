@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from fix_or_bin.config import CSV_FIELD_LIMIT
-from fix_or_bin.loader import DataError, load_records
+from fix_or_bin.loader import Barrier, DataError, RowValidator, load_records
 
 HEADER = (
     "id,data_provider,country,partner_product_category,product_category,product_category_id,brand,"
@@ -13,8 +13,8 @@ HEADER = (
 )
 
 
-def _line(row_id: str = "a", status: str = "Fixed", problem: str = "broken") -> str:
-    return f"{row_id},T,GBR,,Lamp,,,,,{status},,T,2024-03-15,{problem}"
+def _line(row_id: str = "a", status: str = "Fixed", problem: str = "broken", barrier: str = "") -> str:
+    return f"{row_id},T,GBR,,Lamp,,,,,{status},{barrier},T,2024-03-15,{problem}"
 
 
 def _file(directory: Path, *lines: str) -> Path:
@@ -105,3 +105,44 @@ def test_cannot_read_gives_the_system_reason_without_the_path(tmp_path: Path, mo
         load_records(path)
 
     assert str(raised.value) == "cannot read records.csv: Permission denied"
+
+
+@pytest.mark.parametrize("status", ["Fixed", "Repairable", "Unknown"])
+def test_reason_on_another_outcome_is_dropped_silently(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, status: str
+) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    result = load_records(_file(tmp_path, HEADER, _line(status=status, barrier="anything")))
+
+    assert [record.barrier for record in result.records] == [None]
+    assert caplog.records == []
+
+
+def test_other_reason_in_the_data_is_not_unrecognised(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    result = load_records(_file(tmp_path, HEADER, _line(status="End of life", barrier="Other reason")))
+
+    assert [record.barrier for record in result.records] == [Barrier.OTHER]
+    assert caplog.records == []
+
+
+def test_rejected_rows_are_not_counted_as_unrecognised(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    line = _line(status="End of life", barrier="odd")
+
+    load_records(_file(tmp_path, HEADER, line, line))
+
+    assert [message for message in caplog.messages if "unrecognised" in message] == [
+        "unrecognised repair_barrier_if_end_of_life, counted as Other reason: 1"
+    ]
+
+
+def test_row_validator_logs_nothing_itself(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    validator = RowValidator(HEADER.split(","), "records.csv")
+
+    record = validator.to_record(_line(status="End of life", barrier="odd").split(","), set())
+
+    assert (record.barrier, validator.unrecognised_barriers) == (Barrier.OTHER, 1)
+    assert caplog.records == []

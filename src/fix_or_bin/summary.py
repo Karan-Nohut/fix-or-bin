@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from fix_or_bin.config import COUNTRY
-from fix_or_bin.loader import RepairRecord, RepairStatus
+from fix_or_bin.loader import Barrier, RepairRecord, RepairStatus
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,12 @@ class Summary:
     repairable: int
     end_of_life: int
     unknown: int
+    # End-of-life records only, most common first. Reasons with no records are left out.
+    reasons: tuple[tuple[Barrier, int], ...] = ()
+
+    @property
+    def reasons_recorded(self) -> int:
+        return sum(count for _, count in self.reasons)
 
     @property
     def known(self) -> int:
@@ -25,14 +31,25 @@ class Summary:
 
 
 def summarise(records: Iterable[RepairRecord], category: str) -> Summary:
-    counts = Counter(
-        record.status for record in records if record.country == COUNTRY and record.product_category == category
+    pairs = Counter(
+        (record.status, record.barrier)
+        for record in records
+        if record.country == COUNTRY and record.product_category == category
     )
+    counts: Counter[RepairStatus] = Counter()
+    barriers: Counter[Barrier] = Counter()
+    for (status, barrier), count in pairs.items():
+        counts[status] += count
+        if status is RepairStatus.END_OF_LIFE and barrier is not None:
+            barriers[barrier] += count
+    # The sort is stable, so starting in enum order settles ties.
+    in_enum_order = [(barrier, barriers[barrier]) for barrier in Barrier if barriers[barrier]]
     return Summary(
         fixed=counts[RepairStatus.FIXED],
         repairable=counts[RepairStatus.REPAIRABLE],
         end_of_life=counts[RepairStatus.END_OF_LIFE],
         unknown=counts[RepairStatus.UNKNOWN],
+        reasons=tuple(sorted(in_enum_order, key=lambda reason: reason[1], reverse=True)),
     )
 
 

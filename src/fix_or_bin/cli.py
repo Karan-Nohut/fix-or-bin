@@ -91,4 +91,22 @@ def _outcome_lines(summary: Summary) -> list[str]:
     )
     lines = [f"{label}: {count} of {summary.known} ({percentage(count, summary.known)}%)" for label, count in outcomes]
     lines.append(f"Unknown outcome: {summary.unknown} (left out of the percentages)")
+    lines.extend(_reason_lines(summary))
     return lines
+
+
+def _reason_lines(summary: Summary) -> list[str]:
+    heading = "Why end-of-life items could not be repaired"
+    recorded = summary.reasons_recorded
+    if recorded < MIN_KNOWN_OUTCOMES:
+        noun = "reason" if recorded == 1 else "reasons"
+        return [f"{heading}: not enough data ({recorded} {noun} recorded, at least {MIN_KNOWN_OUTCOMES} needed)."]
+    reasons = [
+        f"- {barrier.value}: {count} of {recorded} ({percentage(count, recorded)}%)"
+        for barrier, count in summary.reasons
+    ]
+    return [
+        f"{heading} (reason recorded for {recorded} of {summary.end_of_life}):",
+        *reasons,
+        "No reasons are recorded for repairable items that were not fixed.",
+    ]
