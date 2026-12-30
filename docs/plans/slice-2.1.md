@@ -63,6 +63,18 @@ New benchmark `benchmarks/outcome_leak.py`, which uses the prepared real data an
 - Notes with nothing left after cleaning are fixed more often than others, so later results from cleaned notes describe a slightly different group. Later slices must say how many were left out.
 - A diagnosis such as "element broken" may have been made during the repair. An owner might not know it. Real-owner testing (milestone 5) checks this.
 
+## Word audit and reviews, 30 December 2026
+
+- **Audit (check 6):** after two rounds of additions, the remaining words are mostly faults, parts and symptoms, such as "burnt", "element", "blocked" and "frayed". Exceptions kept because owners also use them: "bent", "set", "place", "last", "ran", "probably", "failed".
+- **Trade-off:** `can't`, `cannot` and `could` are mostly repair talk ("cannot open"), so they stay in the list. This also drops some symptoms ("cannot turn on").
+- **Volunteer findings remain.** "Element", "board" or "frayed" may have been found during the repair. Results from these notes must be labelled as repair-record results.
+
+Slices 2.2 and 2.3 must:
+- never pass what an owner types through `fault_text`, because "cannot turn on" would become empty;
+- score every method on all records with a known outcome, using the item's average where a note is unusable, and report coverage by item. Unusable training notes were fixed 71% of the time, against 53% for usable ones;
+- never use "the cleaned note is empty" as a signal;
+- check that near-identical notes on both sides of the date split don't inflate results. About 16% are exact duplicates.
+
 ## Steps
 
 1. Tester writes failing tests. Coder builds. Manager checks and audits the words.
