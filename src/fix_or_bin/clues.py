@@ -9,8 +9,12 @@ from collections.abc import Iterator
 
 # The test for each word: does it mostly describe the repair or its result, not something the owner saw before it?
 # Every form is written out, because stems also catch parts and faults ("cleaner", "attachment", "scraping").
-# Left out for that reason: assembly, attachment, bent, cleaner, donated, failed, fit, fitting, fixture, issues,
-# made, ran, removable, adjustable, clear, resetting and time ("next time" is caught by "next").
+# Also listed: "no issues" and "safety check" are results, "re" is left over from "re soldered", an SSD is what
+# volunteers fitted, and "suspect" and "seen" are a volunteer's diagnosis.
+# Left out on purpose, because owners use them for symptoms: time ("next time" is caught by "next"), enough, set,
+# place, correctly, failed, ran, and part names such as motherboard, element and motor. "issue" (singular) stays
+# allowed. Also left out as parts, faults or history: assembly, attachment, bent, cleaner, fit, fitting, fixture,
+# made, removable, adjustable, clear and resetting.
 _DONE = """
     clean cleans cleaned cleaning replace replaces replaced replacing replacement replacements swapped
     fix fixes fixed fixing repair repairs repaired repairing repairer repairers repairable mended
@@ -24,8 +28,8 @@ _DONE = """
     adjustments unblock unblocks unblocked unblocking cleared clearing remove removes removed removing removal
     change changes changed changing bypass bypasses bypassed bypassing shorten shortens shortened shortening
     straighten straightens straightened straightening lubricate lubricates lubricated lubricating lubrication
-    oiled reset restore restores restored restoring upgrade upgrades upgraded upgrading
-    supplied added updated put used found opened taken took dismantle dismantles dismantled dismantling
+    oiled ssd done reset restore restores restored restoring upgrade upgrades upgraded upgrading
+    supplied added donated updated put used found opened taken took dismantle dismantles dismantled dismantling
 """
 _ENDED = """
     now worked works sorted improved resolve resolved solve solved success successful successfully
@@ -43,7 +47,9 @@ _EVENT = """
     advise advises advised advising advice suggest suggests suggested suggesting suggestion suggestions
     recommend recommends recommended recommending recommendation recommendations owner owners
     manufacturer manufacturers guarantee warranty try tries tried trying test tests tested testing pat
-    checked diagnose diagnoses diagnosed diagnosing diagnosis diagnostic diagnostics given informed
+    check checks checking checked safety issues seen
+    suspect suspects suspected diagnose diagnoses diagnosed diagnosing diagnosis diagnostic diagnostics
+    given informed re
 """
 GIVE_AWAY_GROUPS: dict[str, tuple[str, ...]] = {
     "what was done": tuple(_DONE.split()),
@@ -96,7 +102,7 @@ def _gives_away(part: str) -> bool:
         word = match.group().lower().replace("\u2019", "'")
         if word in _GIVE_AWAY:
             return True
-        # "owner's" is still the owner.
-        if "'" in word and not _GIVE_AWAY.isdisjoint(word.split("'")):
+        # "owner's" is still the owner. Only the start counts, or the "re" of "they're" would match.
+        if "'" in word and word.partition("'")[0] in _GIVE_AWAY:
             return True
     return False

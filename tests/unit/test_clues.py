@@ -37,12 +37,28 @@ def test_a_full_stop_beside_a_digit_does_not_split(note: str) -> None:
         "Made a loud bang",
         "Scraping noise",
         "Cuts out all the time",
-        "Power issues",
+        "Power issue",
+        "Not enough suction",
+        "Plug not set in place correctly",
+        "Motherboard element and motor",
+        "They're loose",
         "Motor failed",
     ],
 )
 def test_fault_and_part_names_survive(note: str) -> None:
     assert fault_text(note) == note
+
+
+@pytest.mark.parametrize(
+    "word",
+    "donated issues check checks checking safety done re ssd seen suspect suspects suspected".split(),  # noqa: SIM905
+)
+def test_repair_and_event_talk_is_dropped(word: str) -> None:
+    assert fault_text(f"No power. {word.upper()} unit") == "No power"
+
+
+def test_re_soldered_leaves_nothing_behind() -> None:
+    assert fault_text("No power, re soldered") == "No power"
 
 
 def test_no_word_is_listed_twice() -> None:
