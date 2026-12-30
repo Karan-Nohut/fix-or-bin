@@ -9,8 +9,8 @@ __pycache__/
 htmlcov/
 
 # Data and models: never commit
-data/
-models/
+/data/
+/models/
 
 # Secrets and personal settings
 .env
