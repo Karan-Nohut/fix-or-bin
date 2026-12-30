@@ -93,6 +93,14 @@ def _based_on(records: int) -> str:
     return f"Based on {records} repair records: sample data, made up for testing, not real repairs."
 
 
+def _few_reasons(recorded: int) -> str:
+    noun = "reason" if recorded == 1 else "reasons"
+    return (
+        "Why end-of-life items could not be repaired: "
+        f"not enough data ({recorded} {noun} recorded, at least 30 needed)."
+    )
+
+
 def _odds(
     item: str,
     counts: tuple[int, int, int],
@@ -100,6 +108,7 @@ def _odds(
     unknown: int,
     records: int,
     skipped: int = 0,
+    reasons: int = 0,
 ) -> str:
     known = sum(counts)
     labels = ("Fixed", "Repairable, but not fixed", "End of life")
@@ -109,6 +118,7 @@ def _odds(
         for label, count, percent in zip(labels, counts, percentages, strict=True)
     ]
     lines.append(f"Unknown outcome: {unknown} (left out of the percentages)")
+    lines.append(_few_reasons(reasons))
     if skipped:
         lines.append(f"Skipped {skipped} unusable rows.")
     lines += [_based_on(records), CREDIT]
@@ -131,13 +141,13 @@ def _not_enough(known: int, unknown: int, records: int, skipped: int = 0) -> str
 
 
 @pytest.mark.parametrize(
-    ("item", "counts", "percentages", "unknown", "records"),
+    ("item", "counts", "percentages", "unknown", "records", "reasons"),
     [
-        ("lamp", (24, 10, 6), (60, 25, 15), 4, 44),
-        ("vacuum", (20, 15, 10), (44, 33, 22), 3, 48),
-        ("laptop", (18, 12, 6), (50, 33, 17), 6, 42),
-        ("toaster", (21, 3, 6), (70, 10, 20), 0, 30),
-        ("kettle", (8, 6, 18), (25, 19, 56), 2, 34),
+        ("lamp", (24, 10, 6), (60, 25, 15), 4, 44, 6),
+        ("vacuum", (20, 15, 10), (44, 33, 22), 3, 48, 10),
+        ("laptop", (18, 12, 6), (50, 33, 17), 6, 42, 6),
+        ("toaster", (21, 3, 6), (70, 10, 20), 0, 30, 6),
+        ("kettle", (8, 6, 18), (25, 19, 56), 2, 34, 18),
     ],
 )
 def test_sample_odds_match_the_hand_worked_table(
@@ -147,19 +157,20 @@ def test_sample_odds_match_the_hand_worked_table(
     percentages: tuple[int, int, int],
     unknown: int,
     records: int,
+    reasons: int,
 ) -> None:
     code = _cli().main([item])
 
     out = capsys.readouterr().out
     assert code == 0
-    assert out == _odds(item, counts, percentages, unknown, records)
+    assert out == _odds(item, counts, percentages, unknown, records, reasons=reasons)
     assert out.isascii()
 
 
 @pytest.mark.parametrize("typed", ["  LAMP  ", "Lamp", "lAmP "])
 def test_capitals_and_surrounding_spaces_are_accepted(capsys: pytest.CaptureFixture[str], typed: str) -> None:
     assert _cli().main([typed]) == 0
-    assert capsys.readouterr().out == _odds("lamp", (24, 10, 6), (60, 25, 15), 4, 44)
+    assert capsys.readouterr().out == _odds("lamp", (24, 10, 6), (60, 25, 15), 4, 44, reasons=6)
 
 
 def test_no_argv_reads_the_command_line(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
