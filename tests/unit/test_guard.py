@@ -1,0 +1,161 @@
+"""Checks the safety guard's decisions. Runs with unittest or pytest."""
+
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+GUARD = Path(__file__).parents[2] / ".claude" / "hooks" / "guard.py"
+spec = importlib.util.spec_from_file_location("guard", GUARD)
+assert spec is not None and spec.loader is not None
+guard = importlib.util.module_from_spec(spec)
+sys.modules["guard"] = guard
+spec.loader.exec_module(guard)
+
+BLOCKED = (
+    "git push --force origin feat/x",
+    "git push -f",
+    "git push -uf origin feat/x",
+    "git push --force-with-lease",
+    "git push origin +feat/x",
+    "git push --mirror",
+    "git push --all origin",
+    "git -C . push --force",
+    "git -c push.default=current push --force",
+    "git -c core.hooksPath=/dev/null commit -m 'feat: x'",
+    "git status && git push --force",
+    "git status\ngit push --force",
+    "bash -c 'git push --force'",
+    "cmd /c git push --force",
+    # Blocks, loops, assignments and wrappers
+    "git add .; if ($?) { git push --force }",
+    "if ($?) {git push --force}",
+    "{ git push --force; }",
+    "if git diff --quiet; then git push --force; fi",
+    "for r in a b; do git push --force $r; done",
+    "$out = git push --force 2>&1",
+    "timeout 60 git push --force",
+    "CI=1 git push --force",
+    "if ($x) {git status} else {git push -f}",
+    "$out=git push --force",
+    "bash <<'EOF'\ngit push --force\nEOF",
+    # A Windows path or comment at the end of a line must not hide the next line
+    "Set-Location C:\\dev\\fix-or-bin\\\ngit push --force",
+    "# see `git status`\ngit push --force",
+    # Split over lines
+    "git push \\\n  --force",
+    "git push `\n  --force",
+    "git push `\r\n  --force",
+    # Skipping hooks
+    "git commit --no-verify -m 'feat: x'",
+    "git commit -n -m 'feat: x'",
+    "git commit -anm 'feat: x'",
+    "git push origin feat/x \\\n --no-verify",
+    "git merge --no-verify feat/y",
+    "git pull --no-verify",
+    # Final test data
+    "cat ../fix-or-bin-final-test/data.csv",
+    r"Get-Content C:\dev\Fix-Or-Bin-Final-Test\data.csv",
+)
+
+ASKS = (
+    "git push",
+    "git push -u origin feat/x",
+    "git push -u origin feat/x 2>&1",
+    "git push origin v0.1.0",
+    "git push origin --delete feat/x",
+    "git push 'unclosed",
+    "git config core.hooksPath other",
+    "gh pr create --fill",
+    "gh pr merge 3 --squash --delete-branch",
+    "gh -R o/r pr merge 3",
+    "gh --repo o/r release delete v1",
+    "gh --repo=o/r issue close 4",
+    "gh repo create fix-or-bin --private",
+    "gh release create v0.1.0",
+    "gh label clone o/r",
+    "gh cache delete --all",
+    "gh ssh-key add k.pub",
+    "gh project delete 1",
+    "gh run rerun 12",
+    "gh api -X DELETE repos/a/b",
+    "gh api --method POST repos/a/b",
+    "gh api -XPATCH repos/a/b",
+    "gh api repos/a/b -f name=c",
+    "if ($?) { gh pr merge 3 }",
+    "if ($?) {git push}",
+    "gh -Ro/r pr merge 3",
+)
+
+ALLOWED = (
+    "git status",
+    "git commit -m 'docs: explain git push --force to main'",
+    'git commit -am "feat: new item"',
+    "git commit -m x # it's done",
+    "git merge -n feat/y",
+    "git stash push",
+    "git stash show stash@{0}",
+    "cp {a,b}.txt backup",
+    "git switch main && git pull --ff-only",
+    "git log --oneline @{u}..",
+    "echo git push",
+    "gh pr view 3",
+    "gh pr checks 3",
+    "gh pr -R o/r view 3",
+    "gh repo clone a/b",
+    "gh run watch 12",
+    "gh auth status",
+    "gh api repos/a/b",
+    "gh api -X GET repos/a/b",
+    "python -m pytest",
+    # Text inside documents and messages is not a command
+    "git commit -F - <<'EOF'\ndocs: rules\n\ngit push --force is blocked\nEOF",
+    "cat > notes.md <<'EOF'\ndon't run\ngit push --force\nEOF",
+    "cat <<EOF\nEOF",
+    "git commit -m @'\ndocs: don't\n\ngit push --force is blocked\n'@",
+)
+
+
+def decide(command: str) -> str | None:
+    result = guard.check(command)
+    return result.decision if result else None
+
+
+def run_hook(text: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, "-I", str(GUARD)], input=text, capture_output=True, text=True)
+
+
+class GuardTest(unittest.TestCase):
+    def test_decisions(self) -> None:
+        for expected, commands in (("deny", BLOCKED), ("ask", ASKS), (None, ALLOWED)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(decide(command), expected)
+
+    def test_command_after_a_document_is_still_checked(self) -> None:
+        self.assertEqual(decide("cat <<'EOF' > a.md\ntext\nEOF\ngit push --force"), "deny")
+
+    def test_strictest_decision_wins(self) -> None:
+        self.assertEqual(decide("gh pr create --fill; git push --force"), "deny")
+
+    def test_hook_output(self) -> None:
+        for command, expected in (("git push --force", "deny"), ("git push", "ask")):
+            with self.subTest(command=command):
+                run = run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}))
+                self.assertEqual(run.returncode, 0, run.stderr)
+                output = json.loads(run.stdout)["hookSpecificOutput"]
+                self.assertEqual(output["hookEventName"], "PreToolUse")
+                self.assertEqual(output["permissionDecision"], expected)
+
+    def test_hook_is_silent_for_normal_work(self) -> None:
+        run = run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}}))
+        self.assertEqual((run.returncode, run.stdout), (0, ""))
+
+    def test_bad_input_blocks(self) -> None:
+        self.assertEqual(run_hook("not json").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

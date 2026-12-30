@@ -1,0 +1,23 @@
+#!/bin/sh
+# Blocks pushes to main and force pushes.
+# Git sends one line per branch: local name, local commit, remote name, remote commit.
+is_missing() {
+  [ -z "$(printf '%s' "$1" | tr -d 0)" ] # git writes all zeros when there is no commit
+}
+
+while read -r local_ref local_commit remote_ref remote_commit; do
+  # Not on GitHub yet, so nothing can be overwritten. This allows the first upload of main.
+  is_missing "$remote_commit" && continue
+
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Pushing to main is blocked. Push a branch and open a pull request." >&2
+    exit 1
+  fi
+
+  is_missing "$local_commit" && continue # deleting a finished branch is fine
+
+  if ! git merge-base --is-ancestor "$remote_commit" "$local_commit" 2>/dev/null; then
+    echo "Force pushes are blocked: $local_ref would overwrite commits on GitHub." >&2
+    exit 1
+  fi
+done

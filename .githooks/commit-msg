@@ -1,0 +1,20 @@
+#!/bin/sh
+# Checks that the first line reads "type: summary" or "type(area): summary".
+# Used for local commits and, in GitHub Actions, for PR titles.
+first=$(sed -n '1p' "$1")
+
+case "$first" in
+  "Merge "* | "Revert "*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$first" | grep -Eq '^(feat|fix|test|bench|docs|refactor|perf|ci|chore)(\([a-z0-9-]+\))?: [^ ].*[^. ]$'; then
+  echo "Rejected: \"$first\"" >&2
+  echo "Use \"type: summary\", for example \"feat(search): match faults by meaning\"." >&2
+  echo "Types: feat fix test bench docs refactor perf ci chore. No full stop at the end." >&2
+  exit 1
+fi
+
+if [ "${#first}" -gt 72 ]; then
+  echo "Rejected: the first line has ${#first} characters; the limit is 72." >&2
+  exit 1
+fi

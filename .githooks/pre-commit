@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keeps main clean: work happens on branches and arrives through pull requests.
+if [ "$(git branch --show-current)" = "main" ]; then
+  echo "Commits to main are blocked. Create a branch first, for example: git switch -c feat/name" >&2
+  exit 1
+fi
