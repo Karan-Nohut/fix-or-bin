@@ -1,0 +1,199 @@
+id,data_provider,country,partner_product_category,product_category,product_category_id,brand,year_of_manufacture,product_age,repair_status,repair_barrier_if_end_of_life,group_identifier,event_date,problem
+sample-001,Sample,GBR,Toaster,Toaster,4,Mockwell,2018,6,Fixed,,Sample,2024-03-23,burns toast on every setting
+sample-002,Sample,GBR,Laptop,Laptop,3,Examplia,2010,13,End of life,Lack of equipment,Sample,2023-12-09,fan is noisy
+sample-003,Sample,GBR,Vacuum,Vacuum,2,,,,End of life,Spare parts too expensive,Sample,2023-01-28,no suction
+sample-004,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,Fixed,,Sample,2023-09-23,overheats and shuts down
+sample-005,Sample,GBR,Laptop,Laptop,3,Fauxtek,2009,15,Fixed,,Sample,2024-04-20,overheats and shuts down
+sample-006,Sample,GBR,Lamp,Lamp,1,Placeholdix,,,Fixed,,Sample,2021-03-20,"base cracked, wobbles"
+sample-007,Sample,GBR,Vacuum,Vacuum,2,,,,Fixed,,Sample,2021-08-21,cord will not rewind
+sample-008,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,,,End of life,Spare parts not available,Sample,2023-09-30,brush roll not turning
+sample-009,Sample,DEU,Lamp,Lamp,1,Fauxtek,2011,12,End of life,Lack of equipment,Sample,2023-11-11,"Lampe geht nicht an, Schalter defekt"
+sample-010,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,End of life,Spare parts not available,Sample,2025-09-13,hinge broken
+sample-011,Sample,GBR,Kettle,Kettle,5,Placeholdix,,,Fixed,,Sample,2024-06-08,does not heat
+sample-012,Sample,DEU,Laptop,Laptop,3,Examplia,2007,14,Fixed,,Sample,2021-01-30,"Bildschirm bleibt schwarz, Gerät startet nicht"
+sample-013,Sample,POL,Lamp,Lamp,1,,2020,5,Unknown,,Sample,2025-01-25,"Lampa miga i gaśnie, zły włącznik"
+sample-014,Sample,FRA,Vacuum,Vacuum,2,Mockwell,,,End of life,Repair information not available,Sample,2021-06-26,L'aspirateur s'arrête après une minute
+sample-015,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2009,12,Fixed,,Sample,2021-12-18,very loud rattling noise
+sample-016,Sample,GBR,Lamp,Lamp,1,Fauxtek,2013,9,Fixed,,Sample,2022-10-22,touch control stopped responding
+sample-017,Sample,POL,Toaster,Toaster,4,Examplia,2022,3,Fixed,,Sample,2025-07-12,"Toster nie grzeje, dźwignia opada"
+sample-018,Sample,GBR,Laptop,Laptop,3,Mockwell,,,Fixed,,Sample,2021-04-24,hinge broken
+sample-019,Sample,GBR,Lamp,Lamp,1,Examplia,,,Repairable,,Sample,2024-05-25,flickers when the cable moves
+sample-020,Sample,GBR,Lamp,Lamp,1,,,,Repairable,,Sample,2022-03-12,"base cracked, wobbles"
+sample-021,Sample,GBR,Toaster,Toaster,4,Fauxtek,2022,2,Repairable,,Sample,2024-03-23,burns toast on every setting
+sample-022,Sample,GBR,Toaster,Toaster,4,Placeholdix,2015,10,End of life,No way to open product,Sample,2025-05-24,timer dial broken
+sample-023,Sample,GBR,Vacuum,Vacuum,2,,,,End of life,Lack of equipment,Sample,2025-09-06,cord will not rewind
+sample-024,Sample,GBR,Toaster,Toaster,4,Mockwell,,,Fixed,,Sample,2021-03-06,sparks when pushed down
+sample-025,Sample,POL,Kettle,Kettle,5,Mockwell,,,Fixed,,Sample,2023-03-25,Czajnik przecieka od spodu
+sample-026,Sample,GBR,Laptop,Laptop,3,Examplia,,,Unknown,,Sample,2024-09-07,battery drains very fast
+sample-027,Sample,GBR,Laptop,Laptop,3,,2012,13,Fixed,,Sample,2025-07-05,keyboard keys missing
+sample-028,Sample,GBR,Toaster,Toaster,4,Fauxtek,2011,13,Fixed,,Sample,2024-05-25,burns toast on every setting
+sample-029,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2015,6,End of life,Lack of equipment,Sample,2021-10-30,battery does not hold charge
+sample-030,Sample,GBR,Kettle,Kettle,5,,,,End of life,No way to open product,Sample,2021-12-18,lid does not close
+sample-031,Sample,GBR,Kettle,Kettle,5,Mockwell,2017,8,Repairable,,Sample,2025-10-04,does not heat
+sample-032,Sample,GBR,Laptop,Laptop,3,Examplia,,,Repairable,,Sample,2024-09-28,hinge broken
+sample-033,Sample,GBR,Lamp,Lamp,1,,2021,3,End of life,Spare parts not available,Sample,2024-03-23,touch control stopped responding
+sample-034,Sample,GBR,Toaster,Toaster,4,,2011,13,Fixed,,Sample,2024-01-13,no heat at all
+sample-035,Sample,GBR,Vacuum,Vacuum,2,,2007,14,Fixed,,Sample,2021-07-03,motor smells of burning
+sample-036,Sample,GBR,Lamp,Lamp,1,,2022,1,Fixed,,Sample,2023-01-21,"base cracked, wobbles"
+sample-037,Sample,FRA,Laptop,Laptop,3,,,,Repairable,,Sample,2021-03-13,La batterie se décharge très vite
+sample-038,Sample,DEU,Laptop,Laptop,3,Placeholdix,2015,9,Unknown,,Sample,2024-03-23,"Bildschirm bleibt schwarz, Gerät startet nicht"
+sample-039,Sample,FRA,Vacuum,Vacuum,2,Mockwell,2014,7,Repairable,,Sample,2021-12-11,L'aspirateur s'arrête après une minute
+sample-040,Sample,GBR,Toaster,Toaster,4,Examplia,,,Fixed,,Sample,2021-06-12,crumb tray jammed
+sample-041,Sample,GBR,Laptop,Laptop,3,,,,End of life,No way to open product,Sample,2025-03-22,hinge broken
+sample-042,Sample,GBR,Vacuum,Vacuum,2,,2010,13,End of life,Repair information not available,Sample,2023-05-06,motor smells of burning
+sample-043,Sample,GBR,Kettle,Kettle,5,Fauxtek,2021,4,End of life,No way to open product,Sample,2025-01-25,base contact is scorched
+sample-044,Sample,DEU,Vacuum,Vacuum,2,Placeholdix,,,Fixed,,Sample,2025-05-10,Staubsauger hat keine Saugkraft mehr
+sample-045,Sample,GBR,Toaster,Toaster,4,,2009,15,Fixed,,Sample,2024-02-03,timer dial broken
+sample-046,Sample,GBR,Kettle,Kettle,5,,2022,2,End of life,No way to open product,Sample,2024-02-24,will not switch off
+sample-047,Sample,GBR,Lamp,Lamp,1,,2011,11,Fixed,,Sample,2022-11-26,bulb holder is loose
+sample-048,Sample,GBR,Lamp,Lamp,1,Mockwell,,,Repairable,,Sample,2024-11-23,flickers when the cable moves
+sample-049,Sample,GBR,Lamp,Lamp,1,,2017,6,Fixed,,Sample,2023-11-25,dimmer buzzes and cuts out
+sample-050,Sample,DEU,Toaster,Toaster,4,Fauxtek,,,End of life,Spare parts too expensive,Sample,2023-05-27,Hebel rastet nicht ein
+sample-051,Sample,GBR,Laptop,Laptop,3,Examplia,2016,7,Fixed,,Sample,2023-11-18,overheats and shuts down
+sample-052,Sample,GBR,Kettle,Kettle,5,,2018,4,End of life,Repair information not available,Sample,2022-10-01,trips the power
+sample-053,Sample,GBR,Kettle,Kettle,5,Examplia,2010,11,Fixed,,Sample,2021-03-06,will not switch off
+sample-054,Sample,GBR,Laptop,Laptop,3,Mockwell,2008,13,Repairable,,Sample,2021-07-24,hinge broken
+sample-055,Sample,GBR,Toaster,Toaster,4,Mockwell,2011,13,End of life,Spare parts too expensive,Sample,2024-10-12,sparks when pushed down
+sample-056,Sample,GBR,Lamp,Lamp,1,Fauxtek,,,Fixed,,Sample,2024-08-24,does not switch on
+sample-057,Sample,GBR,Laptop,Laptop,3,Placeholdix,2012,9,End of life,Repair information not available,Sample,2021-07-17,charging port loose
+sample-058,Sample,DEU,Kettle,Kettle,5,Placeholdix,,,Repairable,,Sample,2022-10-29,"Wasserkocher heizt nicht, Boden undicht"
+sample-059,Sample,GBR,Vacuum,Vacuum,2,Examplia,,,Repairable,,Sample,2021-04-24,power button broken
+sample-060,Sample,GBR,Lamp,Lamp,1,,2023,2,Fixed,,Sample,2025-10-04,touch control stopped responding
+sample-061,Sample,GBR,Vacuum,Vacuum,2,Mockwell,,,Repairable,,Sample,2022-03-05,stops after a few minutes
+sample-062,Sample,GBR,Toaster,Toaster,4,,2010,11,Fixed,,Sample,2021-12-18,no heat at all
+sample-063,Sample,GBR,Lamp,Lamp,1,,,,Fixed,,Sample,2023-02-18,flickers when the cable moves
+sample-064,Sample,GBR,Laptop,Laptop,3,,,,Fixed,,Sample,2023-08-19,fan is noisy
+sample-065,Sample,GBR,Toaster,Toaster,4,Placeholdix,2019,3,Fixed,,Sample,2022-01-08,burns toast on every setting
+sample-066,Sample,GBR,Lamp,Lamp,1,Fauxtek,2020,1,Fixed,,Sample,2021-04-10,cable damaged near the plug
+sample-067,Sample,GBR,Toaster,Toaster,4,,,,Fixed,,Sample,2023-06-17,crumb tray jammed
+sample-068,Sample,GBR,Vacuum,Vacuum,2,Examplia,,,Unknown,,Sample,2023-06-10,brush roll not turning
+sample-069,Sample,GBR,Lamp,Lamp,1,,,,Fixed,,Sample,2022-01-15,does not switch on
+sample-070,Sample,GBR,Lamp,Lamp,1,Fauxtek,2012,13,Fixed,,Sample,2025-08-30,trips the fuse when switched on
+sample-071,Sample,GBR,Kettle,Kettle,5,Placeholdix,2008,14,Fixed,,Sample,2022-05-21,base contact is scorched
+sample-072,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Unknown,,Sample,2025-01-25,very slow to start
+sample-073,Sample,GBR,Toaster,Toaster,4,Fauxtek,,,Fixed,,Sample,2025-07-12,no heat at all
+sample-074,Sample,GBR,Kettle,Kettle,5,Placeholdix,,,Fixed,,Sample,2025-08-09,trips the power
+sample-075,Sample,GBR,Kettle,Kettle,5,Placeholdix,2019,2,End of life,Repair information not available,Sample,2021-01-16,base contact is scorched
+sample-076,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2019,5,Repairable,,Sample,2024-08-10,power button broken
+sample-077,Sample,GBR,Kettle,Kettle,5,Examplia,,,End of life,Spare parts not available,Sample,2022-07-16,lid does not close
+sample-078,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,2019,2,End of life,Spare parts too expensive,Sample,2021-05-01,stops after a few minutes
+sample-079,Sample,GBR,Laptop,Laptop,3,,2015,6,Repairable,,Sample,2021-01-30,overheats and shuts down
+sample-080,Sample,DEU,Kettle,Kettle,5,Fauxtek,2014,9,End of life,Repair information not available,Sample,2023-08-12,"Wasserkocher heizt nicht, Boden undicht"
+sample-081,Sample,GBR,Kettle,Kettle,5,Fauxtek,,,Repairable,,Sample,2021-05-29,does not heat
+sample-082,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,,,Repairable,,Sample,2025-05-24,motor smells of burning
+sample-083,Sample,FRA,Laptop,Laptop,3,Examplia,,,Repairable,,Sample,2023-04-29,La batterie se décharge très vite
+sample-084,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,,,Fixed,,Sample,2024-01-13,cord will not rewind
+sample-085,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,2016,7,Repairable,,Sample,2023-09-30,power button broken
+sample-086,Sample,GBR,Lamp,Lamp,1,Placeholdix,2013,8,End of life,Lack of equipment,Sample,2021-11-20,flickers when the cable moves
+sample-087,Sample,GBR,Laptop,Laptop,3,Examplia,,,Fixed,,Sample,2023-03-18,very slow to start
+sample-088,Sample,GBR,Kettle,Kettle,5,,2013,10,Repairable,,Sample,2023-10-14,lid does not close
+sample-089,Sample,GBR,Kettle,Kettle,5,Mockwell,,,End of life,Spare parts too expensive,Sample,2025-07-26,base contact is scorched
+sample-090,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2022,1,Repairable,,Sample,2023-02-25,power button broken
+sample-091,Sample,GBR,Toaster,Toaster,4,Mockwell,2017,8,Fixed,,Sample,2025-03-15,burns toast on every setting
+sample-092,Sample,GBR,Toaster,Toaster,4,Examplia,,,Repairable,,Sample,2021-02-13,sparks when pushed down
+sample-093,Sample,GBR,Kettle,Kettle,5,Placeholdix,2015,8,Fixed,,Sample,2023-07-08,leaks from the base
+sample-094,Sample,GBR,Vacuum,Vacuum,2,,2014,9,End of life,Spare parts not available,Sample,2023-02-11,cord will not rewind
+sample-095,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2009,13,Fixed,,Sample,2022-11-26,hose split near the handle
+sample-096,Sample,GBR,Toaster,Toaster,4,Mockwell,2019,5,Fixed,,Sample,2024-03-16,burns toast on every setting
+sample-097,Sample,GBR,Lamp,Lamp,1,,2017,8,Unknown,,Sample,2025-08-09,switch is stuck
+sample-098,Sample,GBR,Lamp,Lamp,1,Fauxtek,,,Fixed,,Sample,2024-03-23,cable damaged near the plug
+sample-099,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2016,8,Fixed,,Sample,2024-08-10,no suction
+sample-100,Sample,GBR,Toaster,Toaster,4,Placeholdix,,,End of life,Lack of equipment,Sample,2021-06-19,crumb tray jammed
+sample-101,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,,,Fixed,,Sample,2022-08-20,no suction
+sample-102,Sample,GBR,Vacuum,Vacuum,2,Mockwell,,,Fixed,,Sample,2023-12-30,battery does not hold charge
+sample-103,Sample,GBR,Laptop,Laptop,3,Placeholdix,2010,12,Fixed,,Sample,2022-03-05,keyboard keys missing
+sample-104,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,,,Fixed,,Sample,2021-04-24,battery does not hold charge
+sample-105,Sample,GBR,Toaster,Toaster,4,,,,Fixed,,Sample,2024-04-20,burns toast on every setting
+sample-106,Sample,GBR,Vacuum,Vacuum,2,,2011,12,Fixed,,Sample,2023-08-05,very loud rattling noise
+sample-107,Sample,POL,Lamp,Lamp,1,,2012,9,Repairable,,Sample,2021-07-24,"Lampa miga i gaśnie, zły włącznik"
+sample-108,Sample,GBR,Lamp,Lamp,1,Placeholdix,2012,11,Fixed,,Sample,2023-09-09,switch is stuck
+sample-109,Sample,GBR,Toaster,Toaster,4,Examplia,,,Fixed,,Sample,2025-02-22,sparks when pushed down
+sample-110,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,,,Repairable,,Sample,2025-10-18,cord will not rewind
+sample-111,Sample,GBR,Lamp,Lamp,1,Fauxtek,,,Fixed,,Sample,2021-04-10,bulb holder is loose
+sample-112,Sample,GBR,Toaster,Toaster,4,,,,Fixed,,Sample,2021-08-28,lever will not stay down
+sample-113,Sample,GBR,Vacuum,Vacuum,2,,2013,8,Fixed,,Sample,2021-09-18,cord will not rewind
+sample-114,Sample,FRA,Toaster,Toaster,4,,2009,12,Fixed,,Sample,2021-10-30,"Un seul côté chauffe, résistance cassée ?"
+sample-115,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Repairable,,Sample,2022-09-17,very slow to start
+sample-116,Sample,GBR,Lamp,Lamp,1,,2018,4,End of life,Spare parts not available,Sample,2022-07-09,does not switch on
+sample-117,Sample,POL,Toaster,Toaster,4,Examplia,,,Repairable,,Sample,2024-06-01,"Toster nie grzeje, dźwignia opada"
+sample-118,Sample,GBR,Toaster,Toaster,4,Mockwell,,,Fixed,,Sample,2022-12-24,sparks when pushed down
+sample-119,Sample,GBR,Lamp,Lamp,1,Placeholdix,,,Fixed,,Sample,2025-07-12,flickers when the cable moves
+sample-120,Sample,GBR,Kettle,Kettle,5,,2020,2,End of life,No way to open product,Sample,2022-07-02,switch clicks off at once
+sample-121,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Fixed,,Sample,2023-02-04,very slow to start
+sample-122,Sample,POL,Kettle,Kettle,5,Fauxtek,,,Repairable,,Sample,2025-08-16,Czajnik przecieka od spodu
+sample-123,Sample,GBR,Kettle,Kettle,5,Examplia,,,End of life,Lack of equipment,Sample,2024-04-06,will not switch off
+sample-124,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,End of life,No way to open product,Sample,2021-09-04,battery drains very fast
+sample-125,Sample,GBR,Lamp,Lamp,1,Examplia,2015,7,Repairable,,Sample,2022-12-31,flickers when the cable moves
+sample-126,Sample,GBR,Laptop,Laptop,3,,2018,7,Repairable,,Sample,2025-08-23,very slow to start
+sample-127,Sample,GBR,Lamp,Lamp,1,Placeholdix,2024,1,Repairable,,Sample,2025-03-08,does not switch on
+sample-128,Sample,DEU,Toaster,Toaster,4,Placeholdix,2021,3,Fixed,,Sample,2024-09-14,Hebel rastet nicht ein
+sample-129,Sample,GBR,Kettle,Kettle,5,,,,Repairable,,Sample,2021-11-27,switch clicks off at once
+sample-130,Sample,GBR,Lamp,Lamp,1,Examplia,2013,11,Fixed,,Sample,2024-01-13,bulb holder is loose
+sample-131,Sample,GBR,Lamp,Lamp,1,Mockwell,2012,13,Fixed,,Sample,2025-07-26,touch control stopped responding
+sample-132,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2010,14,Fixed,,Sample,2024-08-17,very loud rattling noise
+sample-133,Sample,GBR,Toaster,Toaster,4,Mockwell,2021,2,Fixed,,Sample,2023-05-27,sparks when pushed down
+sample-134,Sample,GBR,Lamp,Lamp,1,,,,Fixed,,Sample,2021-06-19,"base cracked, wobbles"
+sample-135,Sample,GBR,Laptop,Laptop,3,Mockwell,2012,13,Unknown,,Sample,2025-03-15,screen stays black
+sample-136,Sample,GBR,Lamp,Lamp,1,Examplia,,,Fixed,,Sample,2022-07-23,trips the fuse when switched on
+sample-137,Sample,POL,Vacuum,Vacuum,2,Placeholdix,2018,6,Unknown,,Sample,2024-02-10,Odkurzacz głośno hałasuje i śmierdzi
+sample-138,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Fixed,,Sample,2022-11-26,fan is noisy
+sample-139,Sample,GBR,Vacuum,Vacuum,2,Mockwell,2018,6,Repairable,,Sample,2024-03-09,brush roll not turning
+sample-140,Sample,DEU,Lamp,Lamp,1,Examplia,,,End of life,No way to open product,Sample,2024-12-14,"Lampe geht nicht an, Schalter defekt"
+sample-141,Sample,GBR,Laptop,Laptop,3,,,,Fixed,,Sample,2024-07-20,very slow to start
+sample-142,Sample,GBR,Kettle,Kettle,5,Mockwell,,,Fixed,,Sample,2025-05-10,will not switch off
+sample-143,Sample,GBR,Lamp,Lamp,1,,2013,10,Repairable,,Sample,2023-04-22,dimmer buzzes and cuts out
+sample-144,Sample,GBR,Vacuum,Vacuum,2,Examplia,2009,15,Unknown,,Sample,2024-05-18,brush roll not turning
+sample-145,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2020,4,End of life,Spare parts not available,Sample,2024-06-01,brush roll not turning
+sample-146,Sample,GBR,Vacuum,Vacuum,2,,,,Fixed,,Sample,2024-06-15,brush roll not turning
+sample-147,Sample,GBR,Laptop,Laptop,3,,,,Fixed,,Sample,2025-01-04,keyboard keys missing
+sample-148,Sample,GBR,Kettle,Kettle,5,Placeholdix,,,End of life,Lack of equipment,Sample,2023-04-08,does not heat
+sample-149,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,Unknown,,Sample,2024-05-11,overheats and shuts down
+sample-150,Sample,DEU,Vacuum,Vacuum,2,Mockwell,2007,14,Fixed,,Sample,2021-07-31,Staubsauger hat keine Saugkraft mehr
+sample-151,Sample,GBR,Laptop,Laptop,3,,2017,7,Repairable,,Sample,2024-06-08,overheats and shuts down
+sample-152,Sample,GBR,Laptop,Laptop,3,Examplia,,,Fixed,,Sample,2023-02-18,will not boot
+sample-153,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,2013,11,Fixed,,Sample,2024-08-17,no suction
+sample-154,Sample,FRA,Toaster,Toaster,4,,2015,10,End of life,Repair information not available,Sample,2025-04-19,"Un seul côté chauffe, résistance cassée ?"
+sample-155,Sample,GBR,Kettle,Kettle,5,,,,End of life,Lack of equipment,Sample,2024-04-13,base contact is scorched
+sample-156,Sample,GBR,Vacuum,Vacuum,2,Examplia,,,Repairable,,Sample,2023-10-28,very loud rattling noise
+sample-157,Sample,FRA,Lamp,Lamp,1,,,,End of life,Repair information not available,Sample,2024-03-02,"La lampe ne s'allume plus, câble abîmé"
+sample-158,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Unknown,,Sample,2021-07-24,hinge broken
+sample-159,Sample,GBR,Vacuum,Vacuum,2,,2015,9,Repairable,,Sample,2024-03-02,motor smells of burning
+sample-160,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,Repairable,,Sample,2022-10-15,screen stays black
+sample-161,Sample,FRA,Lamp,Lamp,1,,,,Repairable,,Sample,2024-10-12,"La lampe ne s'allume plus, câble abîmé"
+sample-162,Sample,GBR,Kettle,Kettle,5,,2010,11,End of life,Repair information not available,Sample,2021-05-22,switch clicks off at once
+sample-163,Sample,POL,Laptop,Laptop,3,Mockwell,,,Repairable,,Sample,2023-02-25,Laptop się przegrzewa i wyłącza
+sample-164,Sample,GBR,Vacuum,Vacuum,2,Examplia,2018,5,Repairable,,Sample,2023-01-07,no suction
+sample-165,Sample,GBR,Kettle,Kettle,5,Examplia,,,End of life,Spare parts too expensive,Sample,2022-03-12,does not heat
+sample-166,Sample,GBR,Laptop,Laptop,3,,2020,1,Repairable,,Sample,2021-06-12,fan is noisy
+sample-167,Sample,GBR,Lamp,Lamp,1,Placeholdix,2013,11,Fixed,,Sample,2024-11-09,trips the fuse when switched on
+sample-168,Sample,GBR,Lamp,Lamp,1,Placeholdix,,,Fixed,,Sample,2023-04-08,switch is stuck
+sample-169,Sample,GBR,Kettle,Kettle,5,Placeholdix,2020,4,End of life,Repair information not available,Sample,2024-11-16,switch clicks off at once
+sample-170,Sample,GBR,Laptop,Laptop,3,Mockwell,2023,1,Fixed,,Sample,2024-12-14,keyboard keys missing
+sample-171,Sample,GBR,Lamp,Lamp,1,,2012,10,Fixed,,Sample,2022-10-29,dimmer buzzes and cuts out
+sample-172,Sample,GBR,Kettle,Kettle,5,Placeholdix,2021,1,End of life,No way to open product,Sample,2022-02-05,will not switch off
+sample-173,Sample,GBR,Vacuum,Vacuum,2,,,,Fixed,,Sample,2023-02-04,brush roll not turning
+sample-174,Sample,GBR,Lamp,Lamp,1,Examplia,2020,4,Unknown,,Sample,2024-01-27,does not switch on
+sample-175,Sample,FRA,Kettle,Kettle,5,,,,End of life,Spare parts too expensive,Sample,2024-12-14,La bouilloire ne s'éteint plus
+sample-176,Sample,GBR,Laptop,Laptop,3,,,,Fixed,,Sample,2021-01-23,hinge broken
+sample-177,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,2016,6,Repairable,,Sample,2022-05-14,hose split near the handle
+sample-178,Sample,GBR,Lamp,Lamp,1,,2020,5,Repairable,,Sample,2025-03-29,"base cracked, wobbles"
+sample-179,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,End of life,Repair information not available,Sample,2023-05-20,charging port loose
+sample-180,Sample,FRA,Kettle,Kettle,5,Placeholdix,,,Fixed,,Sample,2024-09-14,La bouilloire ne s'éteint plus
+sample-181,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,2018,3,End of life,Spare parts too expensive,Sample,2021-05-08,power button broken
+sample-182,Sample,GBR,Laptop,Laptop,3,Placeholdix,,,Fixed,,Sample,2023-05-27,fan is noisy
+sample-183,Sample,POL,Laptop,Laptop,3,,2018,5,Repairable,,Sample,2023-01-14,Laptop się przegrzewa i wyłącza
+sample-184,Sample,GBR,Vacuum,Vacuum,2,Fauxtek,,,Fixed,,Sample,2022-06-25,power button broken
+sample-185,Sample,GBR,Vacuum,Vacuum,2,Examplia,,,Fixed,,Sample,2024-06-29,hose split near the handle
+sample-186,Sample,GBR,Lamp,Lamp,1,Placeholdix,,,Fixed,,Sample,2023-09-16,touch control stopped responding
+sample-187,Sample,GBR,Lamp,Lamp,1,Placeholdix,2016,7,Repairable,,Sample,2023-06-10,dimmer buzzes and cuts out
+sample-188,Sample,GBR,Kettle,Kettle,5,,2009,12,Unknown,,Sample,2021-09-25,will not switch off
+sample-189,Sample,GBR,Vacuum,Vacuum,2,Examplia,,,Repairable,,Sample,2022-10-29,battery does not hold charge
+sample-190,Sample,GBR,Laptop,Laptop,3,Fauxtek,,,Fixed,,Sample,2023-03-11,very slow to start
+sample-191,Sample,GBR,Toaster,Toaster,4,Examplia,2021,3,End of life,Repair information not available,Sample,2024-05-11,timer dial broken
+sample-192,Sample,GBR,Lamp,Lamp,1,Mockwell,2019,5,Fixed,,Sample,2024-06-08,"base cracked, wobbles"
+sample-193,Sample,GBR,Vacuum,Vacuum,2,Placeholdix,,,Fixed,,Sample,2024-07-27,battery does not hold charge
+sample-194,Sample,POL,Vacuum,Vacuum,2,Examplia,2015,7,Repairable,,Sample,2022-03-19,Odkurzacz głośno hałasuje i śmierdzi
+sample-195,Sample,GBR,Kettle,Kettle,5,Examplia,,,End of life,Spare parts not available,Sample,2022-02-19,switch clicks off at once
+sample-196,Sample,GBR,Kettle,Kettle,5,Examplia,,,Unknown,,Sample,2025-02-15,base contact is scorched
+sample-197,Sample,GBR,Lamp,Lamp,1,,,,Unknown,,Sample,2021-10-23,switch is stuck
+sample-198,Sample,GBR,Toaster,Toaster,4,Mockwell,,,Fixed,,Sample,2023-06-17,burns toast on every setting
