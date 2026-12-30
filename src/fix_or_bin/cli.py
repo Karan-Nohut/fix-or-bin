@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from fix_or_bin.config import HELD_BACK_FROM, ITEMS, MIN_KNOWN_OUTCOMES, SAMPLE_PATH, Item
+from fix_or_bin.console import print_error
 from fix_or_bin.dataset import Dataset, load_dataset
 from fix_or_bin.loader import DataError
 from fix_or_bin.summary import Summary, percentage, summarise
@@ -34,10 +35,10 @@ def main(argv: list[str] | None = None, data_path: Path = SAMPLE_PATH) -> int:
         item = _choose_item(" ".join(words))
         dataset = load_dataset(data_path)
     except _Refusal as refusal:
-        _print_error(str(refusal))
+        print_error(str(refusal))
         return EXIT_REFUSED
     except DataError as error:
-        _print_error(f"Error: {error}")
+        print_error(f"Error: {error}")
         return EXIT_DATA_ERROR
     print("\n".join(_answer(item, summarise(dataset.records, item.category), dataset)))
     return EXIT_OK
@@ -54,11 +55,6 @@ def _choose_item(typed: str) -> Item:
         if item.name == name:
             return item
     raise _Refusal(_UNKNOWN_MESSAGE)
-
-
-def _print_error(message: str) -> None:
-    # A file name may hold characters the terminal cannot show.
-    print(message.encode("ascii", "backslashreplace").decode("ascii"), file=sys.stderr)
 
 
 def _answer(item: Item, summary: Summary, dataset: Dataset) -> list[str]:

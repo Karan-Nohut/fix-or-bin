@@ -16,8 +16,12 @@ COUNTRY = "GBR"
 # Records from this date on are the final test data, which only the user may look at.
 HELD_BACK_FROM = date(2025, 8, 1)
 
+# The csv module stops at 128 KB a field by default, and a long problem description must not stop the whole file.
+CSV_FIELD_LIMIT = 10_000_000
+
 BENCHMARK_SEED = 20261230
-BENCHMARK_RUNS = 20
+BENCHMARK_QUICK_RUNS = 4
+BENCHMARK_FULL_RUNS = 20
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 
 from fix_or_bin.config import PROJECT_ROOT
-from fix_or_bin.prepare import download, is_inside_project, main, publish
+from fix_or_bin.console import print_error
+from fix_or_bin.prepare import download, is_inside_project, main
+from fix_or_bin.publish import publish
 from fix_or_bin.split import count_record_starts
 
 
@@ -162,3 +164,32 @@ def test_an_old_copy_that_cannot_be_deleted_does_not_undo_success(
 
     assert final.read_text(encoding="utf-8") == "newer"
     assert "file.csv.previous" in capsys.readouterr().err
+
+
+def test_download_does_not_write_over_an_existing_file(tmp_path: Path) -> None:
+    (tmp_path / "out").write_bytes(b"older")
+
+    with pytest.raises(FileExistsError):
+        download(
+            "https://example.invalid/a.csv",
+            tmp_path / "out",
+            max_bytes=10,
+            opener=lambda url, timeout: _Response(b"new"),
+        )
+
+    assert (tmp_path / "out").read_bytes() == b"older"
+
+
+def test_a_failed_download_says_so(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    def fetch(url: str, destination: Path) -> None:
+        raise OSError("connection lost")
+
+    assert main([str(tmp_path / "held")], fetch=fetch) == 1
+
+    assert "download failed" in capsys.readouterr().err
+
+
+def test_error_messages_cannot_control_the_terminal(capsys: pytest.CaptureFixture[str]) -> None:
+    print_error("a\x1b[2J\r\n\x07b\x7f caf\u00e9")
+
+    assert capsys.readouterr().err == "a\\x1b[2J\\r\\n\\x07b\\x7f caf\\xe9\n"

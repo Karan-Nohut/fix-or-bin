@@ -5,7 +5,7 @@ from types import ModuleType
 
 import pytest
 
-from fix_or_bin.config import PROJECT_ROOT, companion_path
+from fix_or_bin.config import PROJECT_ROOT, SOURCE, companion_path
 from fix_or_bin.loader import REQUIRED_COLUMNS
 
 
@@ -48,13 +48,23 @@ def test_every_item_is_timed_equally_in_a_repeatable_order() -> None:
 def test_baseline_is_the_first_result_for_the_metric(tmp_path: Path) -> None:
     script = _script()
     path = tmp_path / "results.jsonl"
-    assert script.first_result(path) is None
+    assert script.first_result(path, "wanted") is None
 
-    lines = ['{"metric": "other", "result": 1}', f'{{"metric": "{script.METRIC}", "result": {{"p95_seconds": 2}}}}']
-    lines.append(f'{{"metric": "{script.METRIC}", "result": {{"p95_seconds": 3}}}}')
+    lines = ['{"metric": "other", "result": 1}', '{"metric": "wanted", "result": 2}']
+    lines.append('{"metric": "wanted", "result": 3}')
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    assert script.first_result(path) == {"p95_seconds": 2}
+    assert script.first_result(path, "wanted") == 2
+
+
+def test_quick_and_full_runs_are_different_warm_metrics() -> None:
+    script = _script()
+
+    names = {script.metric_name(runs) for runs in (4, 20, 7)}
+
+    assert len(names) == 3
+    assert all("warm" in name for name in names)
+    assert "quick" in script.metric_name(4) and "full" in script.metric_name(20)
 
 
 def _made_up_prepared_data(directory: Path) -> Path:
@@ -63,7 +73,7 @@ def _made_up_prepared_data(directory: Path) -> Path:
     lines += [f"abc-{n},T,GBR,,{item},,,,,Fixed,,T,2024-03-15,broken" for n, item in enumerate(items)]
     path = directory / "repairs.csv"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    companion_path(path).write_text(json.dumps({"records": 5, "source_sha256": "made-up"}), encoding="utf-8")
+    companion_path(path).write_text(json.dumps({"records": 5, "source_sha256": SOURCE.sha256}), encoding="utf-8")
     return path
 
 
@@ -80,7 +90,10 @@ def test_a_run_appends_one_line_and_keeps_the_older_ones(monkeypatch: pytest.Mon
     text = results.read_text(encoding="utf-8")
     assert text.startswith(first_line)
     first, second = (json.loads(line) for line in text.splitlines())
-    assert set(first) == {"date", "commit", "data_version", "seed", "sample_size", "metric", "baseline", "result"}
+    expected = {"date", "commit", "data_version", "seed", "sample_size", "metric", "baseline", "result", "machine"}
+    assert set(first) == expected
+    assert set(first["machine"]) == {"system", "cpus"}
+    assert "held back from 2025-08-01" in first["data_version"]
     assert first["sample_size"] == 5
     assert first["baseline"] is None
     assert second["baseline"] == first["result"]

@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from fix_or_bin.config import companion_path, prepared_path
+from fix_or_bin.config import HELD_BACK_FROM, companion_path, prepared_path
 from fix_or_bin.loader import DataError, RepairRecord, load_records
 
 
@@ -35,6 +35,9 @@ def _load_prepared(path: Path) -> tuple[RepairRecord, ...]:
         raise _damaged(f"unusable rows: {result.rejected}")
     if len(result.records) != expected:
         raise _damaged("its record count does not match")
+    # Such a record belongs to the final test, so it must never reach the odds.
+    if any(record.event_date >= HELD_BACK_FROM for record in result.records):
+        raise _damaged("it holds records from the held-back period")
     return result.records
 
 
@@ -53,5 +56,5 @@ def _expected_records(path: Path) -> int:
 def _damaged(reason: str) -> DataError:
     return DataError(
         f"the prepared data is damaged ({reason}). To rebuild it, run "
-        "python -m fix_or_bin.prepare with a new, empty folder outside the project."
+        "python -m fix_or_bin.prepare with a new, empty subfolder of your held-back folder (see README.md)."
     )

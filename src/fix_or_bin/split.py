@@ -5,6 +5,7 @@ Nothing here may log or report what a row contains, and held-back rows are only 
 
 import csv
 import hashlib
+import json
 import re
 from collections import Counter
 from collections.abc import Iterator
@@ -28,6 +29,17 @@ class PrepareError(Exception):
 
 
 @dataclass(frozen=True)
+class Outputs:
+    """The five files of one run. They are published in this order, so the project's two come last."""
+
+    held_back: Path
+    held_back_meta: Path
+    rejected: Path
+    older: Path
+    older_meta: Path
+
+
+@dataclass(frozen=True)
 class SplitReport:
     kept: int
     held_back: int
@@ -35,24 +47,32 @@ class SplitReport:
     kept_uk: Counter[str]
 
 
-def split_source(download: Path, source: Source, older: Path, held_back: Path) -> SplitReport:
-    """Write the two parts of the download, or raise PrepareError. The caller removes unfinished files."""
+def split_source(download: Path, source: Source, outputs: Outputs) -> SplitReport:
+    """Write and read back every output, or raise PrepareError. The caller removes unfinished files."""
     _check_fingerprint(download, source)
-    if count_record_starts(download) != source.records:
+    found = count_record_starts(download)
+    if found != source.records:
         raise PrepareError(
-            "The count of records in the downloaded file does not match the published count. "
+            f"The record count of the downloaded file is wrong: expected {source.records}, found {found}. "
             "Nothing was saved; report this to the developers."
         )
     try:
         # Closed even after a failure: Windows cannot delete a download that is still open.
         with closing(read_rows(download)) as rows:
-            report = _write_parts(rows, download.name, older, held_back)
+            report = _write_parts(rows, download.name, outputs)
     except DataError as error:
         raise PrepareError(
             "The downloaded file cannot be read as repair records: it must be UTF-8 CSV with the expected "
             "columns. Nothing was saved; report this to the developers."
         ) from error
     _check_report(report, source)
+    try:
+        _read_back_and_describe(outputs, report, source)
+    except (DataError, OSError, ValueError):
+        # "from None" because these errors can show where the held-back folder is.
+        raise PrepareError(
+            "Could not write or read back the output files. Check free space and permissions, then run again."
+        ) from None
     return report
 
 
@@ -62,22 +82,15 @@ def count_record_starts(path: Path) -> int:
         return sum(1 for line in handle if _LINE_START.match(line))
 
 
-def count_rows(path: Path) -> int:
-    """Rows after the header, used to read an output file back."""
-    return sum(1 for _ in read_rows(path)) - 1
-
-
 def _check_fingerprint(download: Path, source: Source) -> None:
-    with download.open("rb") as handle:
-        digest = hashlib.file_digest(handle, "sha256").hexdigest()
-    if download.stat().st_size != source.size or digest != source.sha256:
+    if download.stat().st_size != source.size or _sha256(download) != source.sha256:
         raise PrepareError(
             "The downloaded file's size or fingerprint is wrong, so it is incomplete or has changed. "
             "Nothing was saved; run the command again."
         )
 
 
-def _write_parts(rows: Iterator[Row], file_name: str, older: Path, held_back: Path) -> SplitReport:
+def _write_parts(rows: Iterator[Row], file_name: str, outputs: Outputs) -> SplitReport:
     """One row at a time, so the whole file is never held in memory."""
     header = next(rows, None)
     columns = [] if header is None else header.fields
@@ -87,18 +100,21 @@ def _write_parts(rows: Iterator[Row], file_name: str, older: Path, held_back: Pa
     kept_uk: Counter[str] = Counter()
     kept = held = 0
     with (
-        older.open("w", encoding="utf-8", newline="") as older_handle,
-        held_back.open("w", encoding="utf-8", newline="") as held_handle,
+        outputs.older.open("w", encoding="utf-8", newline="") as older_handle,
+        outputs.held_back.open("w", encoding="utf-8", newline="") as held_handle,
+        outputs.rejected.open("w", encoding="utf-8", newline="") as rejected_handle,
     ):
         older_writer, held_writer = csv.writer(older_handle), csv.writer(held_handle)
-        older_writer.writerow(columns)
-        held_writer.writerow(columns)
+        rejected_writer = csv.writer(rejected_handle)
+        for writer in (older_writer, held_writer, rejected_writer):
+            writer.writerow(columns)
         for row in rows:
             _check_not_merged(row.fields)
             try:
                 record = validator.to_record(row.fields, used_ids)
-            except RejectedRow as reason:
-                rejected[str(reason)] += 1
+            except RejectedRow as why:
+                rejected[str(why)] += 1
+                rejected_writer.writerow(row.fields)
                 continue
             used_ids.add(record.id)
             if record.event_date >= HELD_BACK_FROM:
@@ -112,6 +128,35 @@ def _write_parts(rows: Iterator[Row], file_name: str, older: Path, held_back: Pa
     return SplitReport(kept, held, rejected, kept_uk)
 
 
+def _read_back_and_describe(outputs: Outputs, report: SplitReport, source: Source) -> None:
+    """Count what is really in each file, then write the companions that describe them."""
+    written = (
+        (outputs.older, report.kept),
+        (outputs.held_back, report.held_back),
+        (outputs.rejected, sum(report.rejected.values())),
+    )
+    for path, expected in written:
+        if _count_rows(path) != expected:
+            raise ValueError("wrong number of rows")
+    common = {"source_sha256": source.sha256, "held_back_from": HELD_BACK_FROM.isoformat()}
+    older = {"records": report.kept, **common, "sha256": _sha256(outputs.older), "rejected": dict(report.rejected)}
+    held_back = {"records": report.held_back, **common, "sha256": _sha256(outputs.held_back)}
+    for path, meta in ((outputs.older_meta, older), (outputs.held_back_meta, held_back)):
+        path.write_text(json.dumps(meta), encoding="utf-8")
+        if json.loads(path.read_text(encoding="utf-8")) != meta:
+            raise ValueError("wrong companion")
+
+
+def _count_rows(path: Path) -> int:
+    """Rows after the header."""
+    return sum(1 for _ in read_rows(path)) - 1
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
 def _check_not_merged(fields: list[str]) -> None:
     if any(_INSIDE_FIELD.search(field) for field in fields):
         raise PrepareError(
@@ -122,20 +167,21 @@ def _check_not_merged(fields: list[str]) -> None:
 
 def _check_report(report: SplitReport, source: Source) -> None:
     rejected = sum(report.rejected.values())
-    if report.kept + report.held_back + rejected != source.records:
+    total = report.kept + report.held_back + rejected
+    if total != source.records:
         raise PrepareError(
-            "The kept, held-back and rejected records do not add up to the published count. "
+            f"The kept, held-back and rejected records do not add up: expected {source.records}, found {total}. "
             "Nothing was saved; report this to the developers."
         )
     if rejected * 100 > source.records * _MAX_REJECTED_PERCENT:
-        reasons = "; ".join(f"{reason}: {count}" for reason, count in report.rejected.most_common())
+        reasons = "; ".join(f"{why}: {count}" for why, count in report.rejected.most_common())
         raise PrepareError(
             f"More than {_MAX_REJECTED_PERCENT}% of rows were rejected ({reasons}). "
             "Nothing was saved; report this to the developers."
         )
-    for item in ITEMS:
-        if not report.kept_uk[item.category]:
-            raise PrepareError(
-                f"There are no UK records for {item.name} among the older records, so its name may not match "
-                "the data. Nothing was saved; report this to the developers."
-            )
+    missing = [item.name for item in ITEMS if not report.kept_uk[item.category]]
+    if missing:
+        raise PrepareError(
+            f"There are no UK records among the older records for: {', '.join(missing)}. The names may not match "
+            "the data. Nothing was saved; report this to the developers."
+        )

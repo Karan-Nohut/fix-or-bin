@@ -13,6 +13,8 @@ from operator import itemgetter
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
+from fix_or_bin.config import CSV_FIELD_LIMIT
+
 logger = logging.getLogger(__name__)
 
 REQUIRED_COLUMNS = (
@@ -113,6 +115,7 @@ def _load(rows: Iterator[Row], file_name: str) -> LoadResult:
 
 def read_rows(path: Path) -> Generator[Row, None, None]:
     """Yield the non-blank rows one at a time, the header first. A file that cannot be read is a DataError."""
+    csv.field_size_limit(CSV_FIELD_LIMIT)
     try:
         # utf-8-sig reads files both with and without a byte-order mark.
         with path.open(encoding="utf-8-sig", newline="") as handle:

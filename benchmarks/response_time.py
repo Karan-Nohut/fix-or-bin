@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import os
+import platform
 import random
 import subprocess
 import sys
@@ -11,16 +13,19 @@ from datetime import date
 from pathlib import Path
 
 from fix_or_bin.config import (
-    BENCHMARK_RUNS,
+    BENCHMARK_FULL_RUNS,
+    BENCHMARK_QUICK_RUNS,
     BENCHMARK_SEED,
+    HELD_BACK_FROM,
     ITEMS,
     PROJECT_ROOT,
+    SOURCE,
     companion_path,
     prepared_path,
 )
+from fix_or_bin.console import print_error
 
 RESULTS = PROJECT_ROOT / "benchmarks" / "results.jsonl"
-METRIC = "response time of the whole command, seconds, real repair records"
 
 
 class BenchmarkError(Exception):
@@ -29,7 +34,12 @@ class BenchmarkError(Exception):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=BENCHMARK_RUNS, help="runs for each item")
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=BENCHMARK_QUICK_RUNS,
+        help=f"runs for each item: {BENCHMARK_QUICK_RUNS} is quick, {BENCHMARK_FULL_RUNS} is full",
+    )
     runs: int = parser.parse_args(argv).runs
     if runs < 1:
         parser.error("--runs must be at least 1")
@@ -38,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         with RESULTS.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(entry) + "\n")
     except (BenchmarkError, OSError, subprocess.SubprocessError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+        print_error(f"Error: {error}")
         return 1
     print(json.dumps(entry, indent=2))
     return 0
@@ -58,7 +68,13 @@ def run_order(runs: int, seed: int) -> list[str]:
     return order
 
 
-def first_result(path: Path) -> object:
+def metric_name(runs: int) -> str:
+    """Different run counts are different metrics, so they are never compared with each other."""
+    kind = {BENCHMARK_QUICK_RUNS: "quick", BENCHMARK_FULL_RUNS: "full"}.get(runs, "custom")
+    return f"warm response time of the whole command, seconds, {kind}: {runs} runs per item, real repair records"
+
+
+def first_result(path: Path, metric: str) -> object:
     """The first logged result for this metric is the baseline, or None if this is the first."""
     if not path.exists():
         return None
@@ -69,7 +85,7 @@ def first_result(path: Path) -> object:
             entry = json.loads(line)
         except ValueError as error:
             raise BenchmarkError(f"{path.name} has a line that is not JSON; nothing was added") from error
-        if isinstance(entry, dict) and entry.get("metric") == METRIC:
+        if isinstance(entry, dict) and entry.get("metric") == metric:
             return entry.get("result")
     return None
 
@@ -77,9 +93,11 @@ def first_result(path: Path) -> object:
 def _measure(runs: int) -> dict[str, object]:
     data_version = _data_version()
     # Checked before timing, so that a problem does not waste the runs.
-    baseline = first_result(RESULTS)
+    metric = metric_name(runs)
+    baseline = first_result(RESULTS, metric)
     commit = _commit()
     order = run_order(runs, BENCHMARK_SEED)
+    _time_once(order[0])  # not counted: it brings the files into memory, so every timed run is warm
     times = [_time_once(item) for item in order]
     return {
         "date": date.today().isoformat(),
@@ -87,7 +105,9 @@ def _measure(runs: int) -> dict[str, object]:
         "data_version": data_version,
         "seed": BENCHMARK_SEED,
         "sample_size": len(times),
-        "metric": METRIC,
+        # Nothing that names the computer or its user: this file is public.
+        "machine": {"system": platform.system(), "cpus": os.cpu_count()},
+        "metric": metric,
         "baseline": baseline,
         "result": {"p95_seconds": round(percentile(times, 95), 3), "median_seconds": round(percentile(times, 50), 3)},
     }
@@ -99,9 +119,12 @@ def _data_version() -> str:
         raise BenchmarkError("there is no prepared data. Run python -m fix_or_bin.prepare first.")
     try:
         meta = json.loads(companion_path(prepared).read_text(encoding="utf-8"))
-        return f"{meta['source_sha256']}, {meta['records']} records"
+        source_sha256, records = meta["source_sha256"], meta["records"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise BenchmarkError("the prepared data is damaged. Run python -m fix_or_bin.prepare again.") from error
+    if source_sha256 != SOURCE.sha256:
+        raise BenchmarkError("the prepared data is not from the pinned source. Run python -m fix_or_bin.prepare.")
+    return f"{source_sha256}, {records} records, held back from {HELD_BACK_FROM.isoformat()}"
 
 
 def _commit() -> str:
