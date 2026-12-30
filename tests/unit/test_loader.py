@@ -1,0 +1,76 @@
+import logging
+from pathlib import Path
+
+import pytest
+
+from fix_or_bin.loader import DataError, load_records
+
+HEADER = (
+    "id,data_provider,country,partner_product_category,product_category,product_category_id,brand,"
+    "year_of_manufacture,product_age,repair_status,repair_barrier_if_end_of_life,group_identifier,"
+    "event_date,problem"
+)
+
+
+def _line(row_id: str = "a", status: str = "Fixed", problem: str = "broken") -> str:
+    return f"{row_id},T,GBR,,Lamp,,,,,{status},,T,2024-03-15,{problem}"
+
+
+def _file(directory: Path, *lines: str) -> Path:
+    path = directory / "records.csv"
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="")
+    return path
+
+
+@pytest.mark.parametrize(
+    "bad_line",
+    [_line(problem="x" * 200_000), _line(problem='"never closed'), _line(problem='"a"b')],
+    ids=["huge field", "unterminated quote", "text after quote"],
+)
+def test_broken_csv_is_a_data_error(tmp_path: Path, bad_line: str) -> None:
+    path = _file(tmp_path, HEADER, bad_line, _line("b"))
+
+    with pytest.raises(DataError, match="not readable CSV"):
+        load_records(path)
+
+
+def test_directory_is_a_data_error(tmp_path: Path) -> None:
+    with pytest.raises(DataError, match="cannot read"):
+        load_records(tmp_path)
+
+
+def test_unreadable_file_is_a_data_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "open", denied)
+
+    with pytest.raises(DataError, match="cannot read"):
+        load_records(tmp_path / "records.csv")
+
+
+def test_empty_file_is_missing_its_columns(tmp_path: Path) -> None:
+    with pytest.raises(DataError, match="missing columns: id, data_provider"):
+        load_records(_file(tmp_path))
+
+
+def test_blank_lines_and_multiline_fields_keep_line_numbers(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    # Lines: 1 blank, 2 header, 3-4 one record, 5 blank, 6-7 the bad record.
+    path = _file(tmp_path, "", HEADER, _line(problem='"two\nlines"'), "", _line("b", "Mended", '"two\nlines"'))
+
+    result = load_records(path)
+
+    assert [record.problem for record in result.records] == ["two\nlines"]
+    assert result.rejected == 1
+    assert "line 6: unknown repair_status" in caplog.messages
+
+
+@pytest.mark.parametrize("row_id", ["   ", ""])
+def test_id_of_only_spaces_is_empty(tmp_path: Path, row_id: str) -> None:
+    assert load_records(_file(tmp_path, HEADER, _line(row_id))).rejected == 1
+
+
+def test_clean_file_logs_no_warnings(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    load_records(_file(tmp_path, HEADER, _line()))
+
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
