@@ -4,7 +4,7 @@
 
 **Goal:** `python -m fix_or_bin lamp` shows how often lamps were really fixed at UK community repair events.
 
-**Metric:** response time, measured over 20 runs per item. This is the first working version, so it sets the baseline. Accuracy cannot be measured until there is a prediction to test.
+**Metric:** response time, measured over 4 runs per item (20 in total) in the quick benchmark. This is the first working version, so it sets the baseline. Accuracy cannot be measured until there is a prediction to test.
 
 **Not included:** reasons repairs failed, web page, search, predictions, agents.
 
@@ -29,7 +29,7 @@ The held-back test is good but not perfect: early analysis for the PRD already u
 How it works:
 1. Agents write and test the download command using small made-up files only.
 2. **Only the user runs it on the real file.** They choose the held-back folder when they run it, so its location is not in the code.
-3. The command checks the fingerprint, then writes two files: older records to `data/`, which git ignores, and held-back records to the user's folder.
+3. The full download is saved in the user's folder, never in the project. The command checks the fingerprint, then writes older records to `data/`, which git ignores. Held-back records and rejected rows stay in the user's folder.
 4. It deletes the full file, even if a later step fails.
 5. For held-back records it shows only how many there are. Nothing about their items, outcomes or text is printed or logged.
 6. Agents never download the source file themselves, because it contains the held-back records.
@@ -44,7 +44,7 @@ The command stops with an error, and writes neither file, unless all of these ho
 2. A separate count, which looks for lines that start with a record id and does not use the CSV reader, equals 416,282.
 3. Older records + held-back records + rejected rows equals the same number.
 4. No loaded field contains a line that looks like the start of another record. This catches stray quotes that merge rows.
-5. No more than 1% of rows are rejected. Rejected rows are counted by reason, never shown.
+5. No more than 1% of rows are rejected. Rejected rows are saved in the user's folder and counted by reason, never shown. They could all come from one group, so the user can check them later.
 
 Each output file is read back and counted before the command reports success.
 
@@ -78,7 +78,7 @@ Everything in slice 1.1 stays, unless changed here. The acceptance tests use onl
 **Showing odds, `fix_or_bin.cli.main(argv=None, data_path=SAMPLE_PATH)`**
 - If the file at `prepared_path()` exists, it is used, with the real wording. Otherwise `data_path` is used, with the sample wording.
 - "Based on" and the outcome counts cover `GBR` records only.
-- The prepared file has a companion with the same name ending `.meta.json`: `{"records": <int>, "source_sha256": <str>}`. The prepared file counts as damaged if the companion is missing or unreadable, the record count differs, or any row is rejected. Then the exit code is 1, stdout is empty, and stderr contains `damaged` and `prepare`.
+- The prepared file has a companion with the same name ending `.meta.json`: `{"records": <int>, "source_sha256": <str>, "sha256": <str, of the prepared file>, "held_back_from": "2025-08-01", "rejected": {<reason>: <int>}}`. The app needs only `records` and `source_sha256`. The prepared file counts as damaged if the companion is missing or unreadable, the record count differs, any row is rejected, or any record is dated on or after `HELD_BACK_FROM`. Then the exit code is 1, stdout is empty, and stderr contains `damaged` and `prepare`.
 - Real wording, replacing the last two sample lines. The date is the day before `HELD_BACK_FROM`:
 
 ```
@@ -92,30 +92,33 @@ Data: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0. Filtered to U
 **Preparing data, `python -m fix_or_bin.prepare <held-back folder>`**
 - `fix_or_bin.prepare.main(argv: list[str] | None = None, source: Source = SOURCE, fetch: Callable[[str, Path], None] = download) -> int`
 - `fetch(url, destination)` saves the file and raises `OSError` on failure. Tests pass a fake one.
-- The older records go to `prepared_path()` plus its companion. Held-back records go to `held_back.csv` in the given folder, which is created if needed.
+- The older records go to `prepared_path()` plus its companion.
+- The given folder, created if needed, gets `held_back.csv`, `held_back.meta.json` (`records`, `source_sha256`, `sha256`, `held_back_from`) and `rejected.csv`. `rejected.csv` has the source header and every rejected row, and is written even if there are none.
 - Both files keep every source column and value unchanged, as UTF-8.
-- The full download is saved next to the prepared file as `download.partial`. A leftover one from a killed run is deleted at the start.
+- The full download is saved in the given folder as `download.partial`. A leftover one from a killed run is deleted at the start.
 - Output files are written under temporary names, read back, then renamed. After any failure, no new or partial file remains, and an older prepared file is left as it was.
 
 | Case | Exit code | stderr contains |
 |---|---|---|
 | No folder given, or more than one | 2 | `held-back folder` |
-| Folder inside the project | 2 | `outside the project` |
-| `held_back.csv` already exists there | 2 | `already exists` |
+| Folder inside the project, or inside any git repository | 2 | `outside the project` |
+| Any of the three output files already exists there | 2 | `already exists` |
 | Download fails | 1 | `download` |
 | Wrong size or fingerprint | 1 | `fingerprint` |
-| Separate count differs from `source.records` | 1 | `count` |
-| Kept + held back + rejected differs | 1 | `add up` |
+| Separate count differs from `source.records` | 1 | `count`, and both numbers |
+| Kept + held back + rejected differs | 1 | `add up`, and both totals |
 | A field contains the start of another record | 1 | `merged` |
 | More than 1% rejected | 1 | `rejected` |
-| An item has no UK records among the older ones | 1 | the item name |
+| Items with no UK records among the older ones | 1 | the name of every such item |
 | Disk full or file not writable | 1 | `write` |
 
 The three exit-code-2 cases are checked before anything is downloaded. Checks run in the table's order, except that `merged` is checked before `add up`, because it explains the cause better.
 
+A message on stderr says the download has started. Interrupting a rebuild at any point must never leave the app without a prepared file when there was one before.
+
 On success, stdout shows the number of kept, held-back and rejected records, rejected counts by reason, and the number of kept UK records for each item. No output or log ever contains row contents, or anything about held-back records except their number.
 
-**Benchmark, `python benchmarks/response_time.py`:** times the whole command for each item and appends one line to `benchmarks/results.jsonl` with `date`, `commit`, `data_version`, `seed`, `sample_size`, `metric`, `baseline` and `result`. It refuses to run without prepared data.
+**Benchmark, `python benchmarks/response_time.py`:** times the whole command for each item and appends one line to `benchmarks/results.jsonl` with `date`, `commit`, `data_version`, `seed`, `sample_size`, `metric`, `baseline` and `result`. It refuses to run without prepared data, or if the companion's `source_sha256` is not that of `SOURCE`. The quick version, 4 runs per item, is the default and takes about a minute. The full version, `--runs 20`, is for the end of a milestone. They are logged as different metrics, and the entry also names the split date and the type of machine.
 
 ## Rules
 
