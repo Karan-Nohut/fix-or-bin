@@ -3,6 +3,8 @@
 Every record here is made up. Nothing may use the network.
 """
 
+import builtins
+import contextlib
 import csv
 import dataclasses
 import errno
@@ -14,6 +16,7 @@ import logging
 import os
 import re
 import runpy
+import shutil
 import socket
 import subprocess
 import sys
@@ -27,6 +30,9 @@ import pytest
 from test_first_odds import COLUMNS, ITEMS, ROOT, _cli, _loader, _row, _write
 
 SECRET = "PRIVATE-ROW-TEXT"
+# Distinctive, so that its appearance in a message can be detected.
+HELD = "private-held-folder"
+OUTPUTS = ("held_back.csv", "held_back.meta.json", "rejected.csv")
 ALL_COLUMNS = (*COLUMNS, "extra_column")
 # Older UK records per item. All differ, so a count cannot be matched by accident.
 UK_OLDER = {"lamp": 31, "vacuum": 32, "laptop": 33, "toaster": 34, "kettle": 35}
@@ -67,10 +73,10 @@ def _record(row_id: str, status: str = "Fixed", category: str = "Lamp", **fields
     return _row(row_id, status, category, **{**values, **fields})
 
 
-def _older_uk(skip: str = "") -> Rows:
+def _older_uk(skip: tuple[str, ...] = ()) -> Rows:
     rows: Rows = []
     for item, count in UK_OLDER.items():
-        if item == skip:
+        if item in skip:
             continue
         statuses = ["Fixed"] * (count - 11) + ["Repairable"] * 6 + ["End of life"] * 5
         rows += [_record(f"{item[:3]}-{100 + n}", status, item.capitalize()) for n, status in enumerate(statuses)]
@@ -90,7 +96,7 @@ def _held() -> Rows:
     ]
 
 
-def _source_rows(skip: str = "") -> Rows:
+def _source_rows(skip: tuple[str, ...] = ()) -> Rows:
     microwaves = [_record(f"mic-{100 + n}", category="Microwave") for n in range(10)]
     foreign = [_record(f"for-{100 + n}", country="FRA") for n in range(100)]
     return [*_older_uk(skip), *microwaves, *foreign, *_held()]
@@ -120,6 +126,7 @@ class _Fake:
     sha256: str | None = None
     fails: bool = False
     calls: list[tuple[str, Path]] = dataclasses.field(default_factory=list)
+    folder: Path = Path()
 
     @property
     def source(self) -> Any:  # noqa: ANN401
@@ -133,13 +140,18 @@ class _Fake:
 
     def fetch(self, url: str, destination: Path) -> None:
         assert not destination.exists(), "a leftover download must be deleted first"
+        assert destination == self.folder / "download.partial", "the download belongs in the held-back folder"
+        assert not destination.resolve().is_relative_to(ROOT)
         self.calls.append((url, destination))
+        beside_prepared = _files(_prepared().parent)
         destination.write_bytes(self.data[: len(self.data) // 2] if self.fails else self.data)
+        assert _files(_prepared().parent) == beside_prepared, "nothing from the source may go beside the prepared file"
         if self.fails:
             raise OSError("connection lost")
 
     def run(self, *argv: str) -> int:
-        folder = argv or (str(self.directory / "held"),)
+        folder = argv or (str(self.directory / HELD),)
+        self.folder = Path(folder[0])
         return int(_prepare().main(list(folder), source=self.source, fetch=self.fetch))
 
 
@@ -182,7 +194,7 @@ def _assert_fails(
     caplog: pytest.LogCaptureFixture,
     run: Callable[[], int],
     code: int,
-    expected: str,
+    expected: str | tuple[str, ...],
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
@@ -192,7 +204,9 @@ def _assert_fails(
     assert captured.out == ""
     assert captured.err.strip()
     assert captured.err.isascii()
-    assert expected.lower() in captured.err.lower()
+    for text in (expected,) if isinstance(expected, str) else expected:
+        pattern = rf"\b{text}\b" if text.isdigit() else re.escape(text.lower())
+        assert re.search(pattern, captured.err.lower()), f"stderr lacks {text!r}: {captured.err}"
     _assert_quiet(captured.err, caplog.text)
 
 
@@ -355,6 +369,10 @@ DAMAGE: dict[str, Callable[[], object]] = {
     "too many records": lambda: _put_prepared([*GOOD, _record("abc-99")], records=40),
     "rejected row": lambda: _put_prepared([*GOOD, *_bad_rows(1)], records=40),
     "rejected row, total matches": lambda: _put_prepared([*GOOD, *_bad_rows(1)]),
+    "record dated 1 August 2025": lambda: _put_prepared([*GOOD, _record("abc-99", event_date="2025-08-01")]),
+    "later record, another country": lambda: _put_prepared(
+        [*GOOD, _record("abc-99", event_date="2026-07-31", country="DEU")]
+    ),
     "empty file": lambda: _prepared().write_bytes(b""),
     "missing column": lambda: _prepared().write_bytes(f"id,problem\nabc-1,{SECRET}\n".encode()),
     "unclosed quote": _append(f'abc-99,"{SECRET}'.encode()),
@@ -383,7 +401,7 @@ def test_success_reports_counts_only_and_deletes_the_download(
     capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, tmp_path: Path, leftover: bool
 ) -> None:
     fake = _fake(tmp_path, [*_source_rows(), *_bad_rows(statuses=2, dates=1)])
-    partial = _prepared().parent / "download.partial"
+    partial = tmp_path / HELD / "download.partial"
     if leftover:
         partial.parent.mkdir(parents=True)
         partial.write_text("left by a killed run", encoding="utf-8")
@@ -394,7 +412,8 @@ def test_success_reports_counts_only_and_deletes_the_download(
     captured = capsys.readouterr()
     assert fake.calls == [(fake.source.url, partial)]
     assert set(_files(_prepared().parent)) == {Path(_prepared().name), Path(_companion().name)}
-    assert set(_files(tmp_path / "held")) == {Path("held_back.csv")}
+    assert set(_files(tmp_path / HELD)) == {Path(name) for name in OUTPUTS}
+    assert "download" in captured.err.lower(), "stderr must say that the download has started"
     assert captured.out.isascii()
     _assert_quiet(captured.out, captured.err, caplog.text)
     lines = captured.out.lower().splitlines()
@@ -417,9 +436,10 @@ def test_records_are_split_on_1_august_2025(tmp_path: Path) -> None:
     foreign = [_record(f"for-{n}", country="DEU", event_date=day) for n, day in enumerate(("2025-07-31", "2025-08-01"))]
 
     assert _fake(tmp_path, [*_older_uk(), *dated, *foreign]).run() == 0
+    assert _cli().main(["lamp"]) == 0, "a record dated 31 July 2025 is not damage"
 
     kept = {row["id"] for row in _read(_prepared())[1]}
-    held = {row["id"] for row in _read(tmp_path / "held" / "held_back.csv")[1]}
+    held = {row["id"] for row in _read(tmp_path / HELD / "held_back.csv")[1]}
     assert held == {*after, "for-1"}
     assert kept == {*before, "for-0", *(row["id"] for row in _older_uk())}
 
@@ -456,13 +476,87 @@ def test_both_files_keep_every_column_and_value(tmp_path: Path, quoting: int, ne
 
     for path, expected in (
         (_prepared(), [row for row in rows if row["event_date"] < "2025-08-01"]),
-        (tmp_path / "held" / "held_back.csv", [row for row in rows if row["event_date"] >= "2025-08-01"]),
+        (tmp_path / HELD / "held_back.csv", [row for row in rows if row["event_date"] >= "2025-08-01"]),
     ):
         header, written = _read(path)
         assert header == list(ALL_COLUMNS)
         assert sorted(written, key=lambda row: row["id"]) == sorted(expected, key=lambda row: row["id"])
+    _assert_companions(fake, kept=len(_older_uk()) + len(AWKWARD), held=len(AWKWARD), rejected={})
+    assert _lists(tmp_path / HELD / "rejected.csv") == [list(ALL_COLUMNS)]
+
+
+def _lists(path: Path) -> list[list[str]]:
+    """Every row as its fields, so that rows of the wrong length can be compared too."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return [row for row in csv.reader(handle) if row]
+
+
+def _assert_companions(fake: _Fake, kept: int, held: int, rejected: dict[str, int]) -> None:
+    common = {"source_sha256": fake.source.sha256, "held_back_from": "2025-08-01"}
+    held_back = fake.folder / "held_back.csv"
+    held_meta = json.loads((fake.folder / "held_back.meta.json").read_text(encoding="utf-8"))
+    assert held_meta == {**common, "records": held, "sha256": hashlib.sha256(held_back.read_bytes()).hexdigest()}
     meta = json.loads(_companion().read_text(encoding="utf-8"))
-    assert meta == {"records": len(_older_uk()) + len(AWKWARD), "source_sha256": fake.source.sha256}
+    reasons = meta.pop("rejected")
+    assert meta == {**common, "records": kept, "sha256": hashlib.sha256(_prepared().read_bytes()).hexdigest()}
+    # The reason wording is not part of the contract, only the column it names.
+    assert len(reasons) == len(rejected)
+    for column, count in rejected.items():
+        assert [number for reason, number in reasons.items() if column in reason] == [count]
+
+
+def test_every_source_row_ends_up_in_exactly_one_file(tmp_path: Path) -> None:
+    filler = [_record(f"fil-{n}", country="DEU") for n in range(400)]
+    rows = [*_source_rows(), *filler]
+    awkward = 'commas, "quotes",\nline break, \u017bar\u00f3wka'
+    bad = [
+        _record("bad-100", "Mended", problem=awkward),
+        _record("bad-101", event_date="2023-02-29"),
+        _record("bad-102", category=""),
+        _record("lam-100", problem="same id again"),
+    ]
+    wrong_length = f"bad-103,{SECRET},too few\r\nbad-104{',x' * len(ALL_COLUMNS)}\r\n".encode()
+    data = _csv([*rows, *bad]) + wrong_length
+    fake = _Fake(tmp_path, data, len(rows) + len(bad) + 2)
+
+    assert fake.run() == 0
+
+    source = tmp_path / "source-copy.csv"
+    source.write_bytes(data)
+    header, *source_rows = _lists(source)
+    outputs = [_lists(path) for path in (_prepared(), fake.folder / "held_back.csv", fake.folder / "rejected.csv")]
+    assert [output[0] for output in outputs] == [header] * 3
+    assert sorted(row for output in outputs for row in output[1:]) == sorted(source_rows)
+    assert sorted(outputs[2][1:]) == sorted(source_rows[len(rows) :])
+    # One each for status, date, category and id, and two of the wrong length.
+    meta = json.loads(_companion().read_text(encoding="utf-8"))
+    assert sorted(meta["rejected"].values()) == [1, 1, 1, 1, 2]
+    for path, output in zip((_prepared(), fake.folder / "held_back.csv"), outputs, strict=False):
+        companion = path.with_suffix(".meta.json")
+        written = json.loads(companion.read_text(encoding="utf-8"))
+        assert (written["records"], written["sha256"]) == (
+            len(output) - 1,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+        )
+
+
+def test_a_very_long_problem_is_accepted(tmp_path: Path) -> None:
+    long_text = "x" * 200_000
+    extra = [_record("abc-1", problem=long_text), _record("abc-2", problem=long_text, event_date="2025-09-09")]
+    fake = _fake(tmp_path, [*_source_rows(), *extra])
+
+    assert fake.run() == 0
+
+    # A new process, so that a limit raised while preparing cannot help the app.
+    done = subprocess.run([sys.executable, "-m", "fix_or_bin", "lamp"], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert "Based on 32 UK repair records" in done.stdout
+    previous = csv.field_size_limit(1_000_000)
+    try:
+        for path, row_id in ((_prepared(), "abc-1"), (fake.folder / "held_back.csv", "abc-2")):
+            assert [row["problem"] for row in _read(path)[1] if row["id"] == row_id] == [long_text]
+    finally:
+        csv.field_size_limit(previous)
 
 
 def test_exactly_one_percent_rejected_is_allowed(tmp_path: Path) -> None:
@@ -536,15 +630,37 @@ def test_folder_inside_the_project_is_refused(
     _assert_fails(capsys, caplog, _refused(folder), 2, "outside the project")
 
 
-def test_existing_held_back_data_is_not_overwritten(
-    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, tmp_path: Path
+@pytest.mark.parametrize("name", OUTPUTS)
+def test_existing_output_is_not_overwritten(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, tmp_path: Path, name: str
 ) -> None:
     _put_older_files()
-    (tmp_path / "held").mkdir()
-    (tmp_path / "held" / "held_back.csv").write_text(f"hbk-1,{SECRET}\n", encoding="utf-8")
+    (tmp_path / HELD).mkdir()
+    (tmp_path / HELD / name).write_text(f"hbk-1,{SECRET}\n", encoding="utf-8")
     before = _files(tmp_path)
 
-    _assert_fails(capsys, caplog, _refused(str(tmp_path / "held")), 2, "already exists")
+    _assert_fails(capsys, caplog, _refused(str(tmp_path / HELD)), 2, "already exists")
+    assert _files(tmp_path) == before
+
+
+@pytest.mark.parametrize("marker_is_a_file", [False, True], ids=["repository", "worktree"])
+@pytest.mark.parametrize("inside", [".", "new/held"])
+def test_folder_inside_another_git_repository_is_refused(
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+    marker_is_a_file: bool,
+    inside: str,
+) -> None:
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    if marker_is_a_file:
+        (repository / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+    else:
+        (repository / ".git").mkdir()
+    before = _files(tmp_path)
+
+    _assert_fails(capsys, caplog, _refused(str(repository / inside)), 2, "outside the project")
     assert _files(tmp_path) == before
 
 
@@ -592,28 +708,35 @@ def _tail(data: bytes) -> Callable[[Path], _Fake]:
     return build
 
 
-FAILURES: dict[str, tuple[Callable[[Path], _Fake], str]] = {
+FAILURES: dict[str, tuple[Callable[[Path], _Fake], str | tuple[str, ...]]] = {
     "download fails": (lambda d: _fake(d, _source_rows(), fails=True), "download"),
     "wrong size": (lambda d: _fake(d, _source_rows(), size_error=1), "fingerprint"),
     "wrong fingerprint": (lambda d: _fake(d, _source_rows(), sha256="0" * 64), "fingerprint"),
-    "one record missing": (lambda d: _fake(d, _source_rows(), extra=1), "count"),
-    "one record extra": (lambda d: _fake(d, _source_rows(), extra=-1), "count"),
+    "one record missing": (lambda d: _fake(d, _source_rows(), extra=1), ("count", "298", "299")),
+    "one record extra": (lambda d: _fake(d, _source_rows(), extra=-1), ("count", "297", "298")),
     "id that is not counted": (lambda d: _fake(d, [*_source_rows(), _record("noid")]), "count"),
-    "row without id": (lambda d: _fake(d, [*_source_rows(), _record("")], extra=-1), "add up"),
-    "row the count misses": (lambda d: _fake(d, [*_source_rows(), _record("noid")], extra=-1), "add up"),
+    "row without id": (lambda d: _fake(d, [*_source_rows(), _record("")], extra=-1), ("add up", "298", "299")),
+    "row the count misses": (
+        lambda d: _fake(d, [*_source_rows(), _record("noid")], extra=-1),
+        ("add up", "298", "299"),
+    ),
     "merged, held-back row": (_embedded("abc-999,"), "merged"),
     "merged, older row": (_embedded("abc-999,", field="brand", row=0), "merged"),
     "merged, quoted id": (_embedded('"abc-999",'), "merged"),
     "merged, windows line break": (_embedded("abc-999,", newline="\r\n"), "merged"),
     "merged by stray quotes": (_stray_quote, "merged"),
     "over 1% rejected": (lambda d: _fake(d, [*_source_rows(), *_bad_rows(2, 2)]), "rejected"),
-    **{f"no UK {item} records": ((lambda d, item=item: _fake(d, _source_rows(skip=item))), item) for item in ITEMS},
+    **{f"no UK {item} records": ((lambda d, item=item: _fake(d, _source_rows(skip=(item,)))), item) for item in ITEMS},
+    "no UK lamp or kettle records": (
+        lambda d: _fake(d, _source_rows(skip=("lamp", "kettle"))),
+        ("lamp", "kettle"),
+    ),
     "unreadable CSV": (_tail(f'abc-998,"{SECRET}'.encode()), ""),
     "not UTF-8": (_tail(f"abc-998,{SECRET} caf\u00e9\r\n".encode("latin-1")), ""),
     "fingerprint before count": (lambda d: _fake(d, _source_rows(), extra=1, sha256="0" * 64), "fingerprint"),
     "count before rejected": (lambda d: _fake(d, [*_source_rows(), *_bad_rows(4)], extra=1), "count"),
     "rejected before missing item": (
-        lambda d: _fake(d, [*_source_rows(skip="lamp"), *_bad_rows(4)]),
+        lambda d: _fake(d, [*_source_rows(skip=("lamp",)), *_bad_rows(4)]),
         "rejected",
     ),
 }
@@ -625,7 +748,7 @@ def test_failure_writes_nothing_and_keeps_the_older_file(
     caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
     build: Callable[[Path], _Fake],
-    expected: str,
+    expected: str | tuple[str, ...],
 ) -> None:
     _put_older_files()
     fake = build(tmp_path)
@@ -639,7 +762,8 @@ def test_failure_writes_nothing_and_keeps_the_older_file(
 
 def test_leftover_download_is_deleted_even_when_the_download_fails(tmp_path: Path) -> None:
     _put_older_files()
-    partial = _prepared().parent / "download.partial"
+    partial = tmp_path / HELD / "download.partial"
+    partial.parent.mkdir()
     partial.write_text("left by a killed run", encoding="utf-8")
 
     assert _fake(tmp_path, _source_rows(), fails=True).run() == 1
@@ -648,19 +772,19 @@ def test_leftover_download_is_deleted_even_when_the_download_fails(tmp_path: Pat
 
 def _block_held_back_folder(directory: Path) -> str:
     (directory / "a-file").write_text("not a folder", encoding="utf-8")
-    return str(directory / "a-file" / "held")
+    return str(directory / "a-file" / HELD)
 
 
 def _block_prepared_file(directory: Path) -> str:
     _prepared().unlink()
     _prepared().mkdir()
-    return str(directory / "held")
+    return str(directory / HELD)
 
 
 def _block_companion(directory: Path) -> str:
     _companion().unlink()
     _companion().mkdir()
-    return str(directory / "held")
+    return str(directory / HELD)
 
 
 @pytest.mark.parametrize("block", [_block_held_back_folder, _block_prepared_file, _block_companion])
@@ -679,34 +803,196 @@ def test_output_that_cannot_be_written(
     assert _files(tmp_path) == before
 
 
-@pytest.mark.parametrize("failing_rename", [1, 2, 3])
-def test_disk_full_while_renaming_leaves_no_new_file(
+def _observe(
+    monkeypatch: pytest.MonkeyPatch, names: tuple[str, ...], hook: Callable[[Callable[[], None]], None]
+) -> None:
+    """Route os functions through hook. Pathlib and shutil use these for renaming and deleting."""
+
+    def observed(real: Callable[..., None]) -> Callable[..., None]:
+        def wrapped(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+            hook(lambda: real(*args, **kwargs))
+
+        return wrapped
+
+    for name in names:
+        monkeypatch.setattr(os, name, observed(getattr(os, name)))
+
+
+RENAMES = ("replace", "rename")
+
+
+def _rebuild(monkeypatch: pytest.MonkeyPatch, directory: Path) -> _Fake:
+    """A new held-back folder, but older prepared files already in place."""
+    directory.mkdir()
+    monkeypatch.setenv("FIX_OR_BIN_DATA", str(directory / "data" / "repairs.csv"))
+    _put_older_files()
+    return _fake(directory, [*_source_rows(), *_bad_rows(1)])
+
+
+def _count_renames(monkeypatch: pytest.MonkeyPatch, directory: Path) -> int:
+    fake = _rebuild(monkeypatch, directory)
+    count = 0
+
+    def counting(rename: Callable[[], None]) -> None:
+        nonlocal count
+        count += 1
+        rename()
+
+    with monkeypatch.context() as patch:
+        _observe(patch, RENAMES, counting)
+        assert fake.run() == 0
+    assert count >= len(OUTPUTS) + 2, "every output is renamed into place"
+    return count
+
+
+def _fail_at(number: int, error: BaseException, after: bool = False) -> Callable[[Callable[[], None]], None]:
+    seen = 0
+
+    def hook(rename: Callable[[], None]) -> None:
+        nonlocal seen
+        seen += 1
+        if seen != number:
+            rename()
+            return
+        if after:
+            rename()
+        raise error
+
+    return hook
+
+
+def test_disk_full_at_any_rename_leaves_things_as_they_were(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    failing_rename: int,
+) -> None:
+    total = _count_renames(monkeypatch, tmp_path / "count")
+    capsys.readouterr()
+
+    for number in range(1, total + 1):
+        directory = tmp_path / f"try{number}"
+        fake = _rebuild(monkeypatch, directory)
+        before = _files(directory)
+        with monkeypatch.context() as patch:
+            _observe(patch, RENAMES, _fail_at(number, OSError(errno.ENOSPC, "No space left on device")))
+            _assert_fails(capsys, caplog, fake.run, 1, "write")
+        assert _files(directory) == before, f"rename {number} of {total}"
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["before the rename", "just after the rename"])
+def test_interrupting_a_rebuild_keeps_a_prepared_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, after: bool
+) -> None:
+    total = _count_renames(monkeypatch, tmp_path / "count")
+
+    for number in range(1, total + 1):
+        fake = _rebuild(monkeypatch, tmp_path / f"try{number}")
+        with monkeypatch.context() as patch:
+            _observe(patch, RENAMES, _fail_at(number, KeyboardInterrupt(), after))
+            # Stopping with an exit code or with the interrupt are both acceptable.
+            with contextlib.suppress(KeyboardInterrupt):
+                fake.run()
+
+        assert _prepared().is_file(), f"no prepared file after rename {number} of {total}"
+        for name, content in _files(_prepared().parent).items():
+            assert b"hbk-" not in content and b"bad-" not in content, f"{name} after rename {number}"
+
+
+def test_prepared_file_is_never_missing_during_a_rebuild(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # A killed process or a power cut runs no clean-up, so the file must be there after every single step.
+    fake = _rebuild(monkeypatch, tmp_path / "rebuild")
+    missing: list[bool] = []
+
+    def watch(step: Callable[[], None]) -> None:
+        step()
+        missing.append(not _prepared().is_file())
+
+    with monkeypatch.context() as patch:
+        _observe(patch, (*RENAMES, "unlink", "remove"), watch)
+        assert fake.run() == 0
+
+    assert missing
+    assert not any(missing)
+
+
+def _assert_folder_not_shown(*texts: str) -> None:
+    _assert_quiet(*texts)
+    for text in texts:
+        assert HELD not in text
+
+
+@pytest.mark.parametrize("fault", ["cannot be read", "reads back empty"])
+def test_failed_read_back_does_not_show_the_folder(
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    fault: str,
 ) -> None:
     _put_older_files()
     fake = _fake(tmp_path, _source_rows())
     before = _files(tmp_path)
-    renames: list[object] = []
+    real_open = io.open
+    faults: list[object] = []
 
-    def disk_full_once(real: Callable[..., None]) -> Callable[..., None]:
-        def rename(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
-            renames.append(args)
-            if len(renames) == failing_rename:
-                raise OSError(errno.ENOSPC, "No space left on device")
-            real(*args, **kwargs)
+    def faulty(file: Any, mode: str = "r", *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        written = not isinstance(file, int) and Path(file).is_relative_to(tmp_path / HELD)
+        if not written or Path(file).name == "download.partial" or set("wax+") & set(mode):
+            return real_open(file, mode, *args, **kwargs)
+        faults.append(file)
+        if fault == "cannot be read":
+            raise OSError(errno.EIO, "Input/output error", str(file))
+        return io.BytesIO() if "b" in mode else io.StringIO()
 
-        return rename
+    caplog.set_level(logging.DEBUG)
+    with monkeypatch.context() as patch:
+        patch.setattr(io, "open", faulty)
+        patch.setattr(builtins, "open", faulty)
+        code = fake.run()
 
-    # Every output is renamed into place, and pathlib and shutil renames go through these two.
-    monkeypatch.setattr(os, "replace", disk_full_once(os.replace))
-    monkeypatch.setattr(os, "rename", disk_full_once(os.rename))
-
-    _assert_fails(capsys, caplog, fake.run, 1, "write")
+    captured = capsys.readouterr()
+    assert faults, "nothing in the held-back folder was read back"
+    assert (code, captured.out) == (1, "")
+    assert "Error" in captured.err
+    _assert_folder_not_shown(captured.err, caplog.text)
     assert _files(tmp_path) == before
+
+
+@pytest.mark.parametrize(
+    ("options", "codes"),
+    [({}, (0, 1)), ({"sha256": "0" * 64}, (1,)), ({"fails": True}, (1,))],
+    ids=["after success", "after a wrong fingerprint", "after a failed download"],
+)
+def test_failed_clean_up_does_not_show_the_folder(
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    options: dict[str, Any],
+    codes: tuple[int, ...],
+) -> None:
+    fake = _fake(tmp_path, _source_rows(), **options)
+    refused: list[object] = []
+
+    def refusing(real: Callable[..., None]) -> Callable[..., None]:
+        def delete(path: Any, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+            if Path(path).is_relative_to(tmp_path / HELD) and os.path.lexists(path):
+                refused.append(path)
+                raise PermissionError(errno.EACCES, "Permission denied", str(path))
+            real(path, *args, **kwargs)
+
+        return delete
+
+    caplog.set_level(logging.DEBUG)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "unlink", refusing(os.unlink))
+        patch.setattr(os, "remove", refusing(os.remove))
+        code = fake.run()
+
+    assert refused, "nothing in the held-back folder was cleaned up"
+    assert code in codes
+    _assert_folder_not_shown(capsys.readouterr().err, caplog.text)
 
 
 # --- Check 11 and the benchmark ---
@@ -728,3 +1014,37 @@ def test_benchmark_refuses_to_run_without_prepared_data() -> None:
     assert "prepare" in (done.stdout + done.stderr).lower()
     assert "Traceback" not in done.stderr
     assert (results.read_bytes() if results.exists() else None) == before
+
+
+@pytest.mark.parametrize("matches", [True, False], ids=["pinned source", "another source"])
+def test_benchmark_accepts_only_data_from_the_pinned_source(tmp_path: Path, matches: bool) -> None:
+    _put_prepared(GOOD)
+    if matches:
+        meta = {"records": len(GOOD), "source_sha256": _config().SOURCE.sha256}
+        _companion().write_text(json.dumps(meta), encoding="utf-8")
+    real_results = ROOT / "benchmarks" / "results.jsonl"
+    before = real_results.read_bytes() if real_results.exists() else None
+    # A copy of the script in a made-up project, so that no run here can reach the real results log.
+    project = tmp_path / "project"
+    shutil.copytree(ROOT / "benchmarks", project / "benchmarks", ignore=shutil.ignore_patterns("results.jsonl"))
+    launch = (
+        "import runpy, sys; from pathlib import Path; import fix_or_bin.config as config; "
+        "config.PROJECT_ROOT = Path(sys.argv[1]); sys.argv = sys.argv[2:]; "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    script = project / "benchmarks" / "response_time.py"
+
+    done = subprocess.run(
+        [sys.executable, "-c", launch, str(project), str(script), "--runs", "1"],
+        env={**os.environ, "GIT_DIR": str(ROOT / ".git"), "GIT_WORK_TREE": str(ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert (real_results.read_bytes() if real_results.exists() else None) == before
+    assert "Traceback" not in done.stderr
+    assert (done.returncode == 0) is matches, done.stderr
+    assert (project / "benchmarks" / "results.jsonl").exists() is matches
+    if not matches:
+        assert "prepare" in done.stderr.lower()
