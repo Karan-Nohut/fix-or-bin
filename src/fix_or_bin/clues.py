@@ -14,42 +14,57 @@ from collections.abc import Iterator
 # Left out on purpose, because owners use them for symptoms: time ("next time" is caught by "next"), enough, set,
 # place, correctly, failed, ran, and part names such as motherboard, element and motor. "issue" (singular) stays
 # allowed. Also left out as parts, faults or history: assembly, attachment, bent, cleaner, fit, fitting, fixture,
-# made, removable, adjustable, clear and resetting.
+# made, removable, adjustable, clear and resetting; and these forms: rewind and rewound (a cable reel), supply and
+# supplies (a part), resets, take and takes, give and gives, use and using, unglued and detached.
+# can't, cannot and could stay listed as they are mostly repair talk, at the cost of some symptoms ("cannot turn
+# on"). So fault_text is for repair notes only: an owner's own query must not be passed through it.
 _DONE = """
-    clean cleans cleaned cleaning replace replaces replaced replacing replacement replacements swapped
-    fix fixes fixed fixing repair repairs repaired repairing repairer repairers repairable mended
-    install installs installed installing installation instal instaled instaling instul instuled
-    solder solders soldered soldering resolder resoldered resoldering resolders
-    reinstall reinstalls reinstalled reinstalling refitted
-    fitted wired rewire rewires rewired rewiring glue glues glued gluing tighten tightens tightened tightening
+    clean cleans cleaned cleaning reclean recleans recleaned recleaning uncleanable
+    replace replaces replaced replacing replacement replacements replaceable unreplaceable irreplaceable
+    swap swaps swapped swapping swappable
+    fix fixes fixed fixing refix refixes refixed refixing unfixed
+    repair repairs repaired repairing repairer repairers repairable unrepaired mend mends mended mending mendable
+    install installs installed installing installation reinstall reinstalls reinstalled reinstalling
+    uninstall uninstalls uninstalled uninstalling instal instals instaled instaling instul instuled
+    solder solders soldered soldering resolder resolders resoldered resoldering
+    unsolder unsolders unsoldered unsoldering desolder desolders desoldered desoldering
+    fitted refit refits refitted refitting wired rewire rewires rewired rewiring
+    glue glues glued gluing reglue reglues reglued regluing
+    tighten tightens tightened tightening retighten retightens retightened retightening
     assemble assembles assembled assembling reassemble reassembles reassembled reassembling reassembly
+    disassemble disassembles disassembled disassembling disassembly
     attach attaches attached attaching reattach reattaches reattached reattaching
-    connected reconnect reconnects reconnected reconnecting adjust adjusts adjusted adjusting adjustment
-    adjustments unblock unblocks unblocked unblocking cleared clearing remove removes removed removing removal
+    connected reconnect reconnects reconnected reconnecting
+    adjust adjusts adjusted adjusting adjustment adjustments readjust readjusts readjusted readjusting
+    unblock unblocks unblocked unblocking clears cleared clearing remove removes removed removing removal
     change changes changed changing bypass bypasses bypassed bypassing shorten shortens shortened shortening
-    straighten straightens straightened straightening lubricate lubricates lubricated lubricating lubrication
-    oiled ssd done reset restore restores restored restoring upgrade upgrades upgraded upgrading
-    supplied added donated updated put used found opened taken took dismantle dismantles dismantled dismantling
+    straighten straightens straightened straightening
+    lubricate lubricates lubricated lubricating lubrication relubricate relubricates relubricated relubricating
+    oiled oiling reoiled ssd done reset restore restores restored restoring upgrade upgrades upgraded upgrading
+    supplied add adds added adding donate donates donated donating update updates updated updating
+    put puts putting used find finds finding found opened taken took
+    dismantle dismantles dismantled dismantling
 """
 _ENDED = """
-    now worked works sorted improved resolve resolved solve solved success successful successfully
-    ok okay fine good fixable beyond economic economical uneconomic uneconomical uneconomically
-    irreparable irrepairable unrepairable unable cannot can't cant could couldn't couldnt possible
+    now worked works sorted improve improves improved improving resolve resolves resolved resolving unresolved
+    solve solves solved solving unsolved succeed succeeds succeeded success successful successfully ok okay
+    fine good fixable unfixable unmendable beyond economic economical uneconomic uneconomical uneconomically
+    irreparable irreparably irrepairable unrepairable unable cannot can't cant could couldn't couldnt possible
 """
 _NEXT = """
     new need needs needed needing require requires required requiring requirement spare spares part parts
-    order orders ordered ordering buy buys buying bought purchase purchases purchased purchasing
-    source sources sourced sourcing available expensive dispose disposes disposed disposing disposal
-    recycle recycles recycled recycling scrap scrapped scrapping return returns returned returning
-    bring brings bringing next
+    order orders ordered ordering reorder reorders reordered reordering buy buys buying bought purchase
+    purchases purchased purchasing source sources sourced sourcing available expensive dispose disposes
+    disposed disposing disposal recycle recycles recycled recycling recyclable scrap scraps scrapped scrapping
+    return returns returned returning bring brings bringing brought next
 """
 _EVENT = """
     advise advises advised advising advice suggest suggests suggested suggesting suggestion suggestions
-    recommend recommends recommended recommending recommendation recommendations owner owners
-    manufacturer manufacturers guarantee warranty try tries tried trying test tests tested testing pat
-    check checks checking checked safety issues seen
-    suspect suspects suspected diagnose diagnoses diagnosed diagnosing diagnosis diagnostic diagnostics
-    given informed re
+    recommend recommends recommended recommending recommendation recommendations owner owners manufacturer
+    manufacturers guarantee guarantees guaranteed warranty warranties try tries tried trying test tests tested
+    testing retest retests retested retesting untested pat check checks checking checked recheck rechecks
+    rechecked rechecking safety issues seen suspect suspects suspected suspecting diagnose diagnoses diagnosed
+    diagnosing diagnosis diagnostic diagnostics given inform informs informing informed re
 """
 GIVE_AWAY_GROUPS: dict[str, tuple[str, ...]] = {
     "what was done": tuple(_DONE.split()),
@@ -91,7 +106,8 @@ def is_usable(text: str) -> bool:
 def _parts(note: str) -> Iterator[str]:
     for chunk in _BREAK.split(note):
         for part in _DASH.split(chunk):
-            tidy = " ".join(part.split())
+            # A full stop left at either end, as in "2.so", would split on a second run.
+            tidy = " ".join(part.split()).strip(". ")
             if tidy:
                 yield tidy
 
