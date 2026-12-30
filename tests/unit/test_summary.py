@@ -1,16 +1,19 @@
+from datetime import date
+
 import pytest
 
 from fix_or_bin.loader import RepairRecord, RepairStatus
 from fix_or_bin.summary import Summary, percentage, summarise
 
 
-def _record(status: RepairStatus, category: str = "Lamp") -> RepairRecord:
-    return RepairRecord(id="a", product_category=category, status=status, problem="")
+def _record(status: RepairStatus, category: str = "Lamp", country: str = "GBR") -> RepairRecord:
+    return RepairRecord("a", category, status, "", country, date(2024, 3, 15))
 
 
 def test_counts_only_the_exact_category() -> None:
     records = [_record(status) for status in RepairStatus]
     records += [_record(RepairStatus.FIXED, "lamp"), _record(RepairStatus.FIXED, "Kettle")]
+    records += [_record(RepairStatus.FIXED, country="DEU"), _record(RepairStatus.FIXED, country="")]
 
     summary = summarise(records, "Lamp")
 

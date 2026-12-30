@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from fix_or_bin.config import COUNTRY
 from fix_or_bin.loader import RepairRecord, RepairStatus
 
 
@@ -24,7 +25,9 @@ class Summary:
 
 
 def summarise(records: Iterable[RepairRecord], category: str) -> Summary:
-    counts = Counter(record.status for record in records if record.product_category == category)
+    counts = Counter(
+        record.status for record in records if record.country == COUNTRY and record.product_category == category
+    )
     return Summary(
         fixed=counts[RepairStatus.FIXED],
         repairable=counts[RepairStatus.REPAIRABLE],

@@ -2,7 +2,7 @@
 
 Describe a broken household item and see how often similar items were really repaired, why some repairs failed, and where to go next.
 
-**Status:** first slice. A command line tool shows repair odds from made-up sample data; there is no real data yet. See the [requirements](.claude/prds/fix-or-bin.prd.md).
+**Status:** early. A command line tool shows repair odds from UK community repair records once you have prepared the data. Without it, the numbers are made up. See the [requirements](.claude/prds/fix-or-bin.prd.md).
 
 ## Try it
 After setting up the environment (see [Run the checks](#run-the-checks)), run:
@@ -11,7 +11,23 @@ After setting up the environment (see [Run the checks](#run-the-checks)), run:
 python -m fix_or_bin lamp
 ```
 
-The items are lamp, vacuum, laptop, toaster and kettle. **The numbers are made up** for testing. They are not real repairs, so do not use them to decide anything.
+The items are lamp, vacuum, laptop, toaster and kettle. Until you prepare the real data, **the numbers are made up** for testing. The output then says "sample data". They are not real repairs, so do not use them to decide anything.
+
+## Prepare the real data
+Choose a folder outside the project and run:
+
+```
+python -m fix_or_bin.prepare <folder outside the project>
+```
+
+It downloads about 80 MB from the Open Repair Alliance, checks that the file is complete and unchanged, and splits it:
+
+- records up to 31 July 2025 go to `data/`, which git ignores, and the tool uses the UK ones
+- newer records go to `held_back.csv` in your folder
+
+The newest year is held back as a final test of later predictions, so it must not be seen while they are being built. Do not put that folder where coding agents work, or share its contents. The downloaded file is deleted afterwards. An existing `held_back.csv` is never overwritten.
+
+To time the tool once the data is ready, run `python benchmarks/response_time.py`.
 
 ## Why
 Guides explain how to repair things, but rarely how likely a repair is to work. Fix or Bin will answer that using recorded outcomes from community repair events, starting with lamps, vacuums, laptops, toasters and kettles in London.
@@ -56,4 +72,4 @@ python -m pytest --cov=src --cov-fail-under=80
 ```
 
 ## Data
-Real repair records will come from the [Open Repair Alliance](https://openrepair.org/), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are not stored in this repository. The small sample file here uses the same columns, but every record in it is made up.
+Real repair records come from the [Open Repair Alliance](https://openrepair.org/), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are not stored in this repository. The tool shows UK records only. The small sample file here uses the same columns, but every record in it is made up.

@@ -1,10 +1,12 @@
 """Check what was typed and print the answer. All output is ASCII for older Windows terminals."""
 
 import sys
+from datetime import timedelta
 from pathlib import Path
 
-from fix_or_bin.config import ITEMS, MIN_KNOWN_OUTCOMES, SAMPLE_PATH, Item
-from fix_or_bin.loader import DataError, load_records
+from fix_or_bin.config import HELD_BACK_FROM, ITEMS, MIN_KNOWN_OUTCOMES, SAMPLE_PATH, Item
+from fix_or_bin.dataset import Dataset, load_dataset
+from fix_or_bin.loader import DataError
 from fix_or_bin.summary import Summary, percentage, summarise
 
 EXIT_OK = 0
@@ -15,7 +17,11 @@ _ITEM_NAMES = ", ".join(item.name for item in ITEMS)
 _MICROWAVE_MESSAGE = "No odds for a microwave: opening or repairing one is dangerous. Take it to a qualified repairer."
 _EMPTY_MESSAGE = f"Type an item. Choose one of: {_ITEM_NAMES}."
 _UNKNOWN_MESSAGE = f"Sorry, we don't cover that item. Choose one of: {_ITEM_NAMES}."
-_CREDIT = "Data format: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0."
+_SAMPLE_CREDIT = "Data format: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0."
+_REAL_LIMITS = "Volunteers did these repairs, so your own result may differ."
+_REAL_CREDIT = (
+    "Data: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0. Filtered to UK records by Fix or Bin."
+)
 
 
 class _Refusal(Exception):
@@ -26,14 +32,14 @@ def main(argv: list[str] | None = None, data_path: Path = SAMPLE_PATH) -> int:
     words = sys.argv[1:] if argv is None else argv
     try:
         item = _choose_item(" ".join(words))
-        result = load_records(data_path)
+        dataset = load_dataset(data_path)
     except _Refusal as refusal:
         _print_error(str(refusal))
         return EXIT_REFUSED
     except DataError as error:
         _print_error(f"Error: {error}")
         return EXIT_DATA_ERROR
-    print("\n".join(_answer(item, summarise(result.records, item.category), result.rejected)))
+    print("\n".join(_answer(item, summarise(dataset.records, item.category), dataset)))
     return EXIT_OK
 
 
@@ -55,13 +61,25 @@ def _print_error(message: str) -> None:
     print(message.encode("ascii", "backslashreplace").decode("ascii"), file=sys.stderr)
 
 
-def _answer(item: Item, summary: Summary, rejected: int) -> list[str]:
+def _answer(item: Item, summary: Summary, dataset: Dataset) -> list[str]:
     lines = [item.category, *_outcome_lines(summary)]
-    if rejected:
-        lines.append(f"Skipped {rejected} unusable {'row' if rejected == 1 else 'rows'}.")
-    lines.append(f"Based on {summary.total} repair records: sample data, made up for testing, not real repairs.")
-    lines.append(_CREDIT)
+    if dataset.rejected:
+        lines.append(f"Skipped {dataset.rejected} unusable {'row' if dataset.rejected == 1 else 'rows'}.")
+    lines.extend(_real_source(summary) if dataset.real else _sample_source(summary))
     return lines
+
+
+def _real_source(summary: Summary) -> list[str]:
+    last = HELD_BACK_FROM - timedelta(days=1)
+    based_on = (
+        f"Based on {summary.total} UK repair records from community repair events, up to {last.day} {last:%B %Y}."
+    )
+    return [based_on, _REAL_LIMITS, _REAL_CREDIT]
+
+
+def _sample_source(summary: Summary) -> list[str]:
+    based_on = f"Based on {summary.total} repair records: sample data, made up for testing, not real repairs."
+    return [based_on, _SAMPLE_CREDIT]
 
 
 def _outcome_lines(summary: Summary) -> list[str]:
