@@ -15,6 +15,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 COUNTRY = "GBR"
 # Records from this date on are the final test data, which only the user may look at.
 HELD_BACK_FROM = date(2025, 8, 1)
+# Older records are for training; from this date they are development data, used for tuning.
+DEVELOPMENT_FROM = date(2024, 8, 1)
 
 # The csv module stops at 128 KB a field by default, and a long problem description must not stop the whole file.
 CSV_FIELD_LIMIT = 10_000_000
@@ -22,6 +24,14 @@ CSV_FIELD_LIMIT = 10_000_000
 BENCHMARK_SEED = 20261230
 BENCHMARK_QUICK_RUNS = 4
 BENCHMARK_FULL_RUNS = 20
+
+# The word model that measures how much the notes give away.
+LEAK_MIN_NOTES = 10
+LEAK_SMOOTHING = 3
+LEAK_WEIGHT = 0.5
+# For the manual check of what cleaned notes still say.
+LEAK_AUDIT_WORDS = 40
+LEAK_AUDIT_MIN_NOTES = 20
 
 
 @dataclass(frozen=True)

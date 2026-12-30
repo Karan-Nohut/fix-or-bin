@@ -52,6 +52,11 @@ BLOCKED = (
     "git commit --no-verify -m 'feat: x'",
     "git commit -n -m 'feat: x'",
     "git commit -anm 'feat: x'",
+    "git commit -in -m 'feat: x'",
+    "git commit -pn",
+    # PowerShell runs what is inside $( ) in a double-quoted text block
+    'git commit -m @"\ntext $(git push --force)\n"@',
+    'git commit -m @"\ntext $(Get-Date)\n"@ --no-verify',
     "git push origin feat/x \\\n --no-verify",
     "git merge --no-verify feat/y",
     "git pull --no-verify",
@@ -159,6 +164,45 @@ SOURCE_ALLOWED = (
 )
 
 
+AUTO_ALLOWED = (
+    "git add src tests/unit/test_guard.py",
+    "git commit -m 'feat: x'",
+    'git add -A && git commit -q -m "fix: handle a > b && rm in text"',
+    "git add docs; git commit -m 'docs: x'\ngit status --short && git log --oneline -3",
+    'git commit -m "feat: x\n\nMore detail."',
+)
+NOT_AUTO_ALLOWED = (
+    "git status",
+    "git push",
+    "git merge feat/x",
+    "git pull",
+    "git add x && git push",
+    "git add x && rm -rf y",
+    "git add x | tee y",
+    "git add x > y",
+    "git add x & rm y",
+    "git add $(rm y)",
+    'git commit -m "$(rm y)"',
+    'git commit -m "`rm y`"',
+    "git add $FILES",
+    "git add -f .env",
+    "git add -Af .env",
+    "git add '--force' .env",
+    "git commit --amend -m 'feat: x'",
+    "git commit --no-verif -m 'feat: x'",
+    "git -c alias.x=y commit -m 'feat: x'",
+    "GIT_DIR=y git commit -m 'feat: x'",
+    "git add x && git diff --output=y",
+    "git add x && git log --ext-diff",
+    "./git add x",
+    'git commit -m "\u201d; rm y; \u201d"',  # PowerShell also ends a string at a curly quote
+    "git commit -m 'unclosed",
+    'git commit -m @"\n" \'$(rm y)\' "\n"@',
+    "git commit -m @'\ntext\n'@",
+    "git commit -m 'x\\\" --amend'",  # PowerShell passes --amend on as an option of its own
+)
+
+
 def decide(command: str) -> str | None:
     result = guard.check(command)
     return result.decision if result else None
@@ -186,6 +230,22 @@ class GuardTest(unittest.TestCase):
         assert result is not None
         self.assertIn("Only the user downloads", result.reason)
         self.assertIn("final test records", result.reason)
+
+    def test_only_plain_local_git_is_approved_without_asking(self) -> None:
+        root = str(guard.PROJECT_ROOT)
+        for expected, commands in ((True, AUTO_ALLOWED), (False, NOT_AUTO_ALLOWED)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(guard.is_plain_local_git(command, root), expected)
+        self.assertTrue(guard.is_plain_local_git("git add x", root + "/src"))
+        self.assertFalse(guard.is_plain_local_git("git add x", root + "-other"))
+
+    def test_hook_approves_a_commit_but_asks_before_a_push(self) -> None:
+        for command, expected in (("git commit -m 'feat: x'", "allow"), ("git add x && git push", "ask")):
+            event = {"tool_input": {"command": command}, "cwd": str(guard.PROJECT_ROOT)}
+            run = subprocess.run([sys.executable, "-I", GUARD], input=json.dumps(event).encode(), capture_output=True)
+            answer = json.loads(run.stdout)["hookSpecificOutput"]
+            self.assertEqual(answer["permissionDecision"], expected)
 
     def test_command_after_a_document_is_still_checked(self) -> None:
         self.assertEqual(decide("cat <<'EOF' > a.md\ntext\nEOF\ngit push --force"), "deny")

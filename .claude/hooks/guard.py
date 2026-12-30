@@ -1,6 +1,7 @@
 """Blocks or asks about risky git, GitHub, source-data and final-test commands.
 
-It also stops changes to folders outside the project (see outside.py).
+It also stops changes to folders outside the project (see outside.py), and approves plain local
+git adds and commits, so that only pushes and merges ask.
 
 Claude Code runs this before every shell command (see .claude/settings.json).
 It reads the command text only. The hooks in .githooks protect main itself,
@@ -38,6 +39,18 @@ PREPARE_FILE = re.compile(r"(^|[\\/])fix_or_bin[\\/]prepare\.py$")
 UNREADABLE_PREPARE = re.compile(
     r"-m\s*['\"]?fix_or_bin\.prepare\b|\b(python|py)[\d.]*(\.exe)?['\"]?\s+['\"]?\S*fix_or_bin[\\/]prepare\.py"
 )
+# Plain local git, which the user has approved in advance. Anything the pattern does not cover is handled as usual,
+# so it leaves out variables, substitutions, pipes, redirects, text blocks and quotes that PowerShell reads differently.
+PLAIN_WORD = r"""(?:[\w./:=,+*~^-]|'[^'"\\\u2018-\u201f]*'|"[^"$`\\\u2018-\u201f]*")+"""
+PLAIN_GIT = rf"git[ \t]+(?:add|commit|status|diff|log)(?:[ \t]+{PLAIN_WORD})*[ \t]*"
+PLAIN_GIT_ONLY = re.compile(rf"\s*{PLAIN_GIT}(?:(?:&&|;|\n)[ \t]*{PLAIN_GIT})*\s*", re.ASCII)
+# Git accepts shortened options, so these are the shortest forms worth stopping at.
+NEEDS_A_LOOK = {
+    "add": re.compile(r"-[A-Za-z]*f|--f"),
+    "commit": re.compile(r"--am|--no-v"),
+    "diff": re.compile(r"--ou|--ext|--textc"),
+    "log": re.compile(r"--ou|--ext|--textc"),
+}
 SHELLS = {"bash", "sh", "zsh", "cmd", "powershell", "pwsh"}
 LEADING_WORDS = {
     "!",
@@ -89,7 +102,10 @@ def drop_shell_block(match: re.Match[str]) -> str:
 def without_documents(command: str) -> str:
     """Join continued lines and drop text blocks, which hold prose rather than commands."""
     command = LINE_CONTINUATION.sub(" ", command)
-    command = POWERSHELL_TEXT_BLOCK.sub(" TEXT ", command)
+    # PowerShell runs $( ) inside a double-quoted block, so those commands are kept and checked at the end.
+    blocks = [match.group(0) for match in POWERSHELL_TEXT_BLOCK.finditer(command) if match.group(1) == '"']
+    run_inside = [inner for block in blocks for inner in re.findall(r"\$\(([^)]*)\)", block)]
+    command = "\n".join([POWERSHELL_TEXT_BLOCK.sub(" TEXT ", command), *run_inside])
     return SHELL_TEXT_BLOCK.sub(drop_shell_block, command)
 
 
@@ -150,7 +166,7 @@ def check_git(args: list[str]) -> Result | None:
         return None
     subcommand, rest = args[0], args[1:]
     skips_hooks = "--no-verify" in rest or (
-        subcommand == "commit" and any(re.match(r"^-[aeqsv]*n", arg) for arg in rest)
+        subcommand == "commit" and any(re.match(r"^-[aeiopqsvz]*n", arg) for arg in rest)
     )
     if skips_hooks:
         return deny("Skipping the git checks is blocked in this project.")
@@ -283,10 +299,30 @@ def check_commands(command: str) -> Result | None:
     return strictest(results)
 
 
+def is_plain_local_git(command: str, cwd: str) -> bool:
+    """True for ordinary adds and commits in the project, which need no permission prompt."""
+    root, folder = outside.comparable(str(PROJECT_ROOT)), outside.comparable(cwd)
+    if folder != root and not folder.startswith(root + "/"):
+        return False
+    if not PLAIN_GIT_ONLY.fullmatch(command):
+        return False
+    subcommands = set()
+    for match in re.finditer(PLAIN_GIT, command, re.ASCII):
+        _, subcommand, *args = shlex.split(match.group())
+        subcommands.add(subcommand)
+        look = NEEDS_A_LOOK.get(subcommand)
+        if look and any(look.match(arg) for arg in args):
+            return False
+    return bool(subcommands & {"add", "commit"})
+
+
 def main() -> int:
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        result = check(event["tool_input"]["command"], project_context(event.get("cwd")))
+        command, cwd = event["tool_input"]["command"], event.get("cwd")
+        result = check(command, project_context(cwd))
+        if result is None and cwd and is_plain_local_git(command, cwd):
+            result = Result("allow", "Plain local git command.")
     except Exception as error:  # any failure must block, not let the command through
         print(f"The safety guard failed, so the command was blocked: {error!r}", file=sys.stderr)
         return 2
