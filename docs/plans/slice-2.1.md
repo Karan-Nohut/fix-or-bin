@@ -22,8 +22,10 @@ New module `src/fix_or_bin/clues.py`:
 - `fault_text(note: str) -> str` splits the note into parts, drops every part that contains a give-away word, and joins the rest with `. `. It returns `""` if nothing is left.
 - Parts end at `.`, `;`, `,`, `!`, `?`, brackets, a line break, a hyphen or slash with spaces on both sides, and the words `but` and `so`. A hyphen or full stop inside a word or number does not split it (`on-off`, `2.5`).
 - Matching ignores case and is on whole words. Spaces are tidied. The words that remain are not changed.
-- `is_usable(text: str) -> bool` is true when at least two words remain. A word has at least one letter.
-- The give-away list lives in `clues.py`, grouped and explained: what was done (cleaned, replaced, fitted, soldered...), how it ended (now working, fixed, beyond repair, dead...), what is needed next (needs, new, parts, buy, order...), and event talk (advised, owner, return, next time, tested, PAT...).
+- The test for the list is: could the owner have said this before the repair? So `dead` stays, as in "completely dead". Every form of a give-away word counts (`replace`, `replaced`, `replacing`).
+- A full stop between two letters splits (`power.replaced`). En and em dashes with spaces around them split like a hyphen.
+- `is_usable(text: str) -> bool` is true when at least two words remain. A word is text between spaces with at least one letter, so `on-off` is one word.
+- The give-away list lives in `clues.py`, grouped and explained: what was done (cleaned, replaced, fitted, soldered...), how it ended (now working, fixed, beyond repair...), what is needed next (needs, new, parts, buy, order...), and event talk (advised, owner, return, next time, tested, PAT...).
 - Must be fast on odd input: 10 MB of any text in a few seconds, with no regex blow-up.
 
 | Note | `fault_text` |
@@ -41,7 +43,7 @@ New benchmark `benchmarks/outcome_leak.py`, which uses the prepared real data an
 
 - Trains the same naive Bayes word model twice on training notes: raw and cleaned. Scores both, and the item's average success rate, on the same usable development notes.
 - Logs one entry in `benchmarks/results.jsonl`: date, commit, data version, seed (`null`, as nothing is random), sample size, metric, baseline (item average) and result: raw score, cleaned score, share of notes still usable. No note text is ever printed or logged.
-- Shared parts of the two benchmark scripts are reused, not copied.
+- Parts shared by the two benchmark scripts live in `src/fix_or_bin/benchmarking.py`, so each script still runs on its own. `response_time.py` must log the same fields as before.
 - `--words` prints, for a manual audit, the 40 words in cleaned training notes most tied to each outcome, with counts of at least 20. Single words only.
 
 ## Pass or fail
