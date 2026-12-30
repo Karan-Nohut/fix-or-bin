@@ -77,6 +77,8 @@ Messages do not repeat what the person typed. Output is plain ASCII, so it canno
 - Percentages are whole numbers, with halves rounded up. They may not add up to 100.
 - The minimum of 30 lives in one config module.
 - The file must have all of these columns; extra ones are allowed: `id, data_provider, country, partner_product_category, product_category, product_category_id, brand, year_of_manufacture, product_age, repair_status, repair_barrier_if_end_of_life, group_identifier, event_date, problem`
+- A file that repeats a column name cannot be used: the error contains `repeated column` and the name. Otherwise one column would silently replace the other.
+- Ids are compared exactly, so `a` and `a ` are different records.
 - A row is rejected if its `id` or `product_category` is empty, its `id` was already used by an accepted row, its `repair_status` is not one of the four values, its `event_date` is not a real `YYYY-MM-DD` date, or it has the wrong number of fields.
 - Each rejected row is logged as a warning with its line number and reason, never its contents. The total is logged too.
 - The five items match the `product_category` values `Lamp`, `Vacuum`, `Laptop`, `Toaster` and `Kettle` exactly. Slice 1.2 must check these against the real data.
