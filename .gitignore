@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data and models: never commit
+data/
+models/
+
+# Secrets and personal settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
