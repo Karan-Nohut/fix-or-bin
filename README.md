@@ -16,5 +16,33 @@ After cloning, turn on the commit message check:
 git config core.hooksPath .githooks
 ```
 
+## Run the checks
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Install the tools into `.venv`:
+
+```
+uv sync
+```
+
+Turn the environment on. In Windows PowerShell:
+
+```
+.venv\Scripts\Activate.ps1
+```
+
+On Mac or Linux:
+
+```
+source .venv/bin/activate
+```
+
+Then run all four. Each one must pass:
+
+```
+python -m ruff format --check .
+python -m ruff check .
+python -m mypy src
+python -m pytest --cov=src --cov-fail-under=80
+```
+
 ## Data
 Repair records come from the [Open Repair Alliance](https://openrepair.org/), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The data is not stored in this repository.
