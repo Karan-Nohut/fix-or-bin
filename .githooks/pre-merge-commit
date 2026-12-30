@@ -1,0 +1,3 @@
+#!/bin/sh
+# Merge commits follow the same rule as normal commits.
+exec sh "$(dirname "$0")/pre-commit"

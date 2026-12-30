@@ -1,0 +1,217 @@
+"""Blocks or asks about risky git, GitHub and final-test commands.
+
+Claude Code runs this before every shell command (see .claude/settings.json).
+It reads the command text only. The hooks in .githooks protect main itself,
+because git knows exactly what is being committed or pushed.
+
+This catches ordinary mistakes. It is not a security boundary: a script or an
+unusual command can still get around it.
+"""
+
+import json
+import re
+import shlex
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+FINAL_TEST_FOLDER = "fix-or-bin-final-test"
+SHELLS = {"bash", "sh", "zsh", "cmd", "powershell", "pwsh"}
+LEADING_WORDS = {"!", "command", "do", "elif", "else", "env", "exec", "if", "sudo", "then", "time", "until", "while"}
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+PUSH_EVERYTHING = {"--mirror", "--all", "--branches"}
+GH_LOCAL = {"alias", "auth", "browse", "completion", "config", "extension", "help", "search", "status", "version"}
+GH_READ_ONLY = {"checkout", "checks", "diff", "download", "list", "status", "view", "watch"}
+
+LINE_CONTINUATION = re.compile(r"(?<=\s)[\\`]\r?\n")  # the space rules out paths like C:\dev\
+POWERSHELL_TEXT_BLOCK = re.compile(r"@(['\"])\r?\n.*?\r?\n\1@", re.DOTALL)
+SHELL_TEXT_BLOCK = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n(?:.*?\n)?[ \t]*\3(?!\w)", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class Result:
+    decision: str
+    reason: str
+
+
+def deny(reason: str) -> Result:
+    return Result("deny", reason)
+
+
+def ask(reason: str) -> Result:
+    return Result("ask", reason)
+
+
+def drop_shell_block(match: re.Match[str]) -> str:
+    """Drop the block's text, unless it is being fed to a shell to run."""
+    before = re.split(r"[;&|\n]", match.string[: match.start()])[-1].split()
+    runs_as_code = bool(before) and program_name(before[0]) in SHELLS
+    return match.group(0) if runs_as_code else match.group(1)
+
+
+def without_documents(command: str) -> str:
+    """Join continued lines and drop text blocks, which hold prose rather than commands."""
+    command = LINE_CONTINUATION.sub(" ", command)
+    command = POWERSHELL_TEXT_BLOCK.sub(" TEXT ", command)
+    return SHELL_TEXT_BLOCK.sub(drop_shell_block, command)
+
+
+def split_commands(text: str) -> Iterator[list[str]]:
+    """Yield each simple command as a list of words, respecting quotes."""
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    lexer.escape = ""  # keep Windows backslashes
+    words: list[str] = []
+    for word in lexer:
+        is_separator = bool(word) and set(word) <= set(";&|()\n{}")
+        opens_block = word.count("{") > word.count("}") and word.startswith("{")
+        closes_block = word.count("}") > word.count("{") and word.endswith("}")
+        if (is_separator or opens_block) and words:
+            yield words
+            words = []
+        if is_separator:
+            continue
+        words.append(word[1:] if opens_block else word[:-1] if closes_block else word)
+        if closes_block:
+            yield words
+            words = []
+    if words:
+        yield words
+
+
+def program_name(word: str) -> str:
+    return re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
+
+
+def strip_prefixes(words: list[str]) -> list[str]:
+    """Drop whatever comes before the program: keywords, wrappers and assignments."""
+    while words:
+        if re.match(r"^\$\w+=.", words[0]):  # PowerShell: $out=git push
+            words = [words[0].partition("=")[2], *words[1:]]
+        elif re.match(r"^\$?\w+=", words[0]) or program_name(words[0]) in LEADING_WORDS:
+            words = words[1:]
+        elif words[0].startswith("$") and words[1:2] == ["="]:
+            words = words[2:]
+        elif program_name(words[0]) == "timeout":
+            words = words[1:]
+            while words and re.match(r"^(-|\d)", words[0]):
+                words = words[1:]
+        else:
+            break
+    return words
+
+
+def check_git(args: list[str]) -> Result | None:
+    while args and args[0].startswith("-"):
+        takes_value = args[0] in GIT_OPTIONS_WITH_VALUE
+        if takes_value and any("core.hookspath" in arg.lower() for arg in args[1:2]):
+            return deny("Turning off the git hooks is blocked in this project.")
+        args = args[2:] if takes_value else args[1:]
+    if not args:
+        return None
+    subcommand, rest = args[0], args[1:]
+    skips_hooks = "--no-verify" in rest or (
+        subcommand == "commit" and any(re.match(r"^-[aeqsv]*n", arg) for arg in rest)
+    )
+    if skips_hooks:
+        return deny("Skipping the git checks is blocked in this project.")
+    if subcommand == "config" and any("core.hookspath" in arg.lower() for arg in rest):
+        return ask("This changes which git checks run.")
+    if subcommand == "push":
+        for arg in rest:
+            if arg.startswith(("--force", "+")) or arg in PUSH_EVERYTHING or re.match(r"^-[uqvnd46]*f", arg):
+                return deny("Force pushes and pushing every branch at once are blocked in this project.")
+        return ask("This uploads commits to GitHub.")
+    return None
+
+
+def api_method(args: list[str]) -> str:
+    for index, arg in enumerate(args):
+        if arg in {"-X", "--method"}:
+            return args[index + 1].upper() if index + 1 < len(args) else "UNKNOWN"
+        if arg.startswith("--method="):
+            return arg.removeprefix("--method=").upper()
+        if arg.startswith("-X"):
+            return arg.removeprefix("-X").upper()
+    return "GET"
+
+
+def without_repo_option(args: list[str]) -> list[str]:
+    kept: list[str] = []
+    skip_next = False
+    for arg in args:
+        if skip_next:
+            skip_next = False
+        elif arg in {"-R", "--repo"}:
+            skip_next = True
+        elif not arg.startswith(("--repo=", "-R")):
+            kept.append(arg)
+    return kept
+
+
+def check_gh(args: list[str]) -> Result | None:
+    args = without_repo_option(args)
+    if not args or args[0] in GH_LOCAL or args[0].startswith("-"):
+        return None
+    if args[0] == "api":
+        sends_data = any(re.match(r"^(-f|-F|--field|--raw-field|--input)", arg) for arg in args)
+        if sends_data or api_method(args) != "GET":
+            return ask("This may change something on GitHub.")
+        return None
+    if len(args) < 2 or args[1] in GH_READ_ONLY or args[:2] == ["repo", "clone"]:
+        return None
+    return ask(f"This may change something on GitHub (gh {args[0]} {args[1]}).")
+
+
+def check_words(words: list[str]) -> Result | None:
+    words = strip_prefixes(words)
+    if not words:
+        return None
+    program, args = program_name(words[0]), words[1:]
+    if program == "git":
+        return check_git(args)
+    if program == "gh":
+        return check_gh(args)
+    if program in SHELLS:
+        for index, arg in enumerate(args):
+            if arg.lower() in {"-c", "-lc", "/c", "-command"}:
+                return check(" ".join(args[index + 1 :]))
+    return None
+
+
+def check(command: str) -> Result | None:
+    """Return the strictest decision for a command, or None if it is fine."""
+    if FINAL_TEST_FOLDER in command.lower():
+        return deny("The final test data is off limits. Only the user runs it, at the end of a milestone.")
+    command = without_documents(command)
+    try:
+        results = [check_words(words) for words in split_commands(command)]
+    except ValueError:
+        if re.search(r"\bgit\b.*(\bpush\b|--no-verify)|\bgh\b", command, re.DOTALL):
+            return ask("This command may upload to GitHub, but it could not be read reliably.")
+        return None
+    found = [result for result in results if result]
+    return next((result for result in found if result.decision == "deny"), found[0] if found else None)
+
+
+def main() -> int:
+    try:
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        result = check(event["tool_input"]["command"])
+    except Exception as error:  # any failure must block, not let the command through
+        print(f"The safety guard failed, so the command was blocked: {error!r}", file=sys.stderr)
+        return 2
+    if result:
+        output = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": result.decision,
+            "permissionDecisionReason": result.reason,
+        }
+        print(json.dumps({"hookSpecificOutput": output}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

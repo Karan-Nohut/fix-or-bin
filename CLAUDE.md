@@ -112,7 +112,7 @@ Tests show that the code works. Benchmarks show whether it is any good.
 - Merge only when the user says so and GitHub checks pass. Use squash merge, delete the branch, then update local `main`.
 - Never force-push, and never rewrite commits that have been pushed.
 - Tag `main` when a milestone is accepted: `v0.1.0` for milestone 1, `v0.2.0` for milestone 2, and so on. The release notes list what users can do and the logged benchmark results.
-- `.claude/hooks/guard.py` enforces the main safety rules. If it blocks something, tell the user. Do not look for a way around it.
+- `.githooks/` and `.claude/hooks/guard.py` enforce the main safety rules. If they block something, tell the user. Do not look for a way around them.
 
 ## Working through T3 Code
 
