@@ -51,3 +51,18 @@ def test_nothing_to_train_or_score_is_an_error() -> None:
         script.score((record,))
     with pytest.raises(BenchmarkError):
         script.score(())
+
+
+def test_usable_share_leaves_out_blank_notes_and_is_logged(monkeypatch: pytest.MonkeyPatch) -> None:
+    script = _script()
+    monkeypatch.setattr(script, "current_commit", lambda root: "abc")
+    notes = [(date(2024, 1, 1), "no power"), (date(2024, 9, 1), "no power"), (date(2024, 9, 1), "fuse")]
+    notes += [(date(2024, 9, 1), ""), (date(2024, 9, 1), " \t ")]
+    records = tuple(
+        RepairRecord(str(n), "Lamp", RepairStatus.FIXED, text, "GBR", day, None) for n, (day, text) in enumerate(notes)
+    )
+
+    result = script._entry("v", script.score(records))["result"]
+
+    assert result["notes"] == 2
+    assert result["usable_share"] == 0.5

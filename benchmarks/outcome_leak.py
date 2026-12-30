@@ -52,6 +52,7 @@ class Split:
     training: tuple[Note, ...]
     development: tuple[Note, ...]
     usable_share: float
+    notes: int  # development records with a note, usable or not
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class Scores:
     raw: float
     cleaned: float
     usable_share: float
+    notes: int
     sample_size: int
 
 
@@ -67,14 +69,14 @@ def split_notes(records: Sequence[RepairRecord]) -> Split:
     categories = {item.category for item in ITEMS}
     training: list[Note] = []
     development: list[Note] = []
-    all_development = 0
+    with_note = 0
     for record in records:
         if record.country != COUNTRY or record.product_category not in categories:
             continue
         if record.status is RepairStatus.UNKNOWN:
             continue
         later = record.event_date >= DEVELOPMENT_FROM
-        all_development += later
+        with_note += later and bool(record.problem.strip())
         cleaned = fault_text(record.problem)
         if is_usable(cleaned):
             note = Note(record.product_category, record.problem, cleaned, record.status is RepairStatus.FIXED)
@@ -84,7 +86,7 @@ def split_notes(records: Sequence[RepairRecord]) -> Split:
     missing = {note.item for note in development} - {note.item for note in training}
     if missing:
         raise BenchmarkError(f"there are no usable training notes for: {', '.join(sorted(missing))}")
-    return Split(tuple(training), tuple(development), len(development) / all_development)
+    return Split(tuple(training), tuple(development), len(development) / with_note, with_note)
 
 
 def train(examples: Sequence[tuple[frozenset[str], bool]]) -> dict[str, float]:
@@ -128,6 +130,7 @@ def score(records: Sequence[RepairRecord]) -> Scores:
             [note.cleaned for note in split.training], [note.cleaned for note in split.development], split
         ),
         usable_share=split.usable_share,
+        notes=split.notes,
         sample_size=size,
     )
 
@@ -181,6 +184,7 @@ def _entry(version: str, scores: Scores) -> dict[str, object]:
             "raw_brier": round(scores.raw, 4),
             "cleaned_brier": round(scores.cleaned, 4),
             "usable_share": round(scores.usable_share, 4),
+            "notes": scores.notes,
         },
     }
 
