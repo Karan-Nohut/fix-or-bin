@@ -52,6 +52,11 @@ BLOCKED = (
     "git commit --no-verify -m 'feat: x'",
     "git commit -n -m 'feat: x'",
     "git commit -anm 'feat: x'",
+    "git commit -in -m 'feat: x'",
+    "git commit -pn",
+    # PowerShell runs what is inside $( ) in a double-quoted text block
+    'git commit -m @"\ntext $(git push --force)\n"@',
+    'git commit -m @"\ntext $(Get-Date)\n"@ --no-verify',
     "git push origin feat/x \\\n --no-verify",
     "git merge --no-verify feat/y",
     "git pull --no-verify",
@@ -192,6 +197,9 @@ NOT_AUTO_ALLOWED = (
     "./git add x",
     'git commit -m "\u201d; rm y; \u201d"',  # PowerShell also ends a string at a curly quote
     "git commit -m 'unclosed",
+    'git commit -m @"\n" \'$(rm y)\' "\n"@',
+    "git commit -m @'\ntext\n'@",
+    "git commit -m 'x\\\" --amend'",  # PowerShell passes --amend on as an option of its own
 )
 
 

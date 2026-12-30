@@ -40,8 +40,8 @@ UNREADABLE_PREPARE = re.compile(
     r"-m\s*['\"]?fix_or_bin\.prepare\b|\b(python|py)[\d.]*(\.exe)?['\"]?\s+['\"]?\S*fix_or_bin[\\/]prepare\.py"
 )
 # Plain local git, which the user has approved in advance. Anything the pattern does not cover is handled as usual,
-# so it leaves out variables, substitutions, pipes, redirects and curly quotes, which end a string in PowerShell.
-PLAIN_WORD = r"""(?:[\w./:=@,+*~^-]|'[^'\u2018-\u201f]*'|"[^"$`\\\u2018-\u201f]*")+"""
+# so it leaves out variables, substitutions, pipes, redirects, text blocks and quotes that PowerShell reads differently.
+PLAIN_WORD = r"""(?:[\w./:=,+*~^-]|'[^'"\\\u2018-\u201f]*'|"[^"$`\\\u2018-\u201f]*")+"""
 PLAIN_GIT = rf"git[ \t]+(?:add|commit|status|diff|log)(?:[ \t]+{PLAIN_WORD})*[ \t]*"
 PLAIN_GIT_ONLY = re.compile(rf"\s*{PLAIN_GIT}(?:(?:&&|;|\n)[ \t]*{PLAIN_GIT})*\s*", re.ASCII)
 # Git accepts shortened options, so these are the shortest forms worth stopping at.
@@ -102,7 +102,10 @@ def drop_shell_block(match: re.Match[str]) -> str:
 def without_documents(command: str) -> str:
     """Join continued lines and drop text blocks, which hold prose rather than commands."""
     command = LINE_CONTINUATION.sub(" ", command)
-    command = POWERSHELL_TEXT_BLOCK.sub(" TEXT ", command)
+    # PowerShell runs $( ) inside a double-quoted block, so those commands are kept and checked at the end.
+    blocks = [match.group(0) for match in POWERSHELL_TEXT_BLOCK.finditer(command) if match.group(1) == '"']
+    run_inside = [inner for block in blocks for inner in re.findall(r"\$\(([^)]*)\)", block)]
+    command = "\n".join([POWERSHELL_TEXT_BLOCK.sub(" TEXT ", command), *run_inside])
     return SHELL_TEXT_BLOCK.sub(drop_shell_block, command)
 
 
@@ -163,7 +166,7 @@ def check_git(args: list[str]) -> Result | None:
         return None
     subcommand, rest = args[0], args[1:]
     skips_hooks = "--no-verify" in rest or (
-        subcommand == "commit" and any(re.match(r"^-[aeqsv]*n", arg) for arg in rest)
+        subcommand == "commit" and any(re.match(r"^-[aeiopqsvz]*n", arg) for arg in rest)
     )
     if skips_hooks:
         return deny("Skipping the git checks is blocked in this project.")
