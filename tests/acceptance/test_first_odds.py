@@ -193,13 +193,12 @@ def test_29_known_outcomes_is_not_enough(capsys: pytest.CaptureFixture[str], tmp
     assert out.isascii()
 
 
-def test_exactly_30_known_outcomes_gives_odds_from_every_country(
+def test_exactly_30_known_outcomes_gives_odds_from_uk_records_only(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     rows = _rows(fixed=10, repairable=10, end_of_life=10)
-    for row, country in zip(rows, ["DEU", "FRA", "POL"] * 10, strict=True):
-        row["country"] = country
-    path = _write(tmp_path, rows)
+    foreign = [_row(f"f-{number}", country=country) for number, country in enumerate(["DEU", "FRA", "POL"] * 10)]
+    path = _write(tmp_path, [*rows, *foreign])
 
     assert _cli().main(["lamp"], data_path=path) == 0
     assert capsys.readouterr().out == _odds("lamp", (10, 10, 10), (33, 33, 33), 0, 30)
@@ -445,7 +444,7 @@ def test_non_english_text_loads_unchanged(tmp_path: Path, encoding: str) -> None
 def test_packaged_sample_loads_without_rejections() -> None:
     result = _loader().load_records(SAMPLE)
 
-    assert len(result.records) == 198
+    assert len(result.records) == 204
     assert result.rejected == 0
     assert {record.product_category for record in result.records} == set(CATEGORIES.values())
     assert any(not record.problem.isascii() for record in result.records)
@@ -459,11 +458,12 @@ def test_packaged_sample_is_clearly_made_up() -> None:
         rows = list(reader)
 
     assert sorted(columns) == sorted(COLUMNS)
-    assert len(rows) == 198
+    assert len(rows) == 204
     assert all(row["id"].startswith("sample-") for row in rows)
     assert {row["data_provider"] for row in rows} == {"Sample"}
     assert {row["group_identifier"] for row in rows} == {"Sample"}
-    assert "GBR" in {row["country"] for row in rows}
+    assert sum(row["country"] == "GBR" for row in rows) == 198
+    assert sum(row["country"] != "GBR" for row in rows) == 6
 
 
 # --- The real command and check 10: no network ---
