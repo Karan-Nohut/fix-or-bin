@@ -36,7 +36,7 @@ A slice is one small change a user could notice or a benchmark could measure.
 5. **Check** (manager): run all checks and the quick benchmark. Do not rely on an agent's word.
 6. **Review** (code reviewer, plus any specialist): fix every critical or high issue, then repeat step 5.
 7. **Lead review**: give the lead reviewer the brief, diff, check output and benchmark result. It answers SHIP or HOLD with reasons.
-8. **Commit** (manager): only after SHIP.
+8. **Ship** (manager): only after SHIP. Finish the commits, then follow "Git and GitHub".
 
 Allow two fix rounds per slice. If it still fails, stop, record why and move to a slice that doesn't depend on it.
 
@@ -100,6 +100,19 @@ Tests show that the code works. Benchmarks show whether it is any good.
 - LangGraph agents run offline. The app must work if their output is missing.
 - Fixed code rules, not AI judgement, block advice on gas, microwaves, house wiring and opened battery packs.
 - Credit the Open Repair Alliance (CC BY-SA 4.0). Link to iFixit and the London repair map; do not copy them or train on iFixit content.
+
+## Git and GitHub
+
+- `main` always works. Never commit or push to it directly.
+- One branch per slice, cut from the latest `main`: `feat/…`, `fix/…`, `bench/…`, `docs/…` or `chore/…`.
+- Commit messages and PR titles use `type: summary` or `type(area): summary`, up to 72 characters. Types: feat, fix, test, bench, docs, refactor, perf, ci, chore. The `commit-msg` hook checks this; never bypass it with `--no-verify`.
+- Commit in small steps that each make sense. Commit failing tests separately, before the code that passes them.
+- After SHIP, ask the user before pushing. Then open a PR using the template, with real check output and benchmark numbers.
+- One PR per slice. Keep it small enough to review on a phone.
+- Merge only when the user says so and GitHub checks pass. Use squash merge, delete the branch, then update local `main`.
+- Never force-push, and never rewrite commits that have been pushed.
+- Tag `main` when a milestone is accepted: `v0.1.0` for milestone 1, `v0.2.0` for milestone 2, and so on. The release notes list what users can do and the logged benchmark results.
+- `.claude/hooks/guard.py` enforces the main safety rules. If it blocks something, tell the user. Do not look for a way around it.
 
 ## Working through T3 Code
 
