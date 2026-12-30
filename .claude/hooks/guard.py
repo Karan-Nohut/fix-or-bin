@@ -1,4 +1,4 @@
-"""Blocks or asks about risky git, GitHub and final-test commands.
+"""Blocks or asks about risky git, GitHub, source-data and final-test commands.
 
 Claude Code runs this before every shell command (see .claude/settings.json).
 It reads the command text only. The hooks in .githooks protect main itself,
@@ -16,6 +16,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 FINAL_TEST_FOLDER = "fix-or-bin-final-test"
+SOURCE_MARKERS = ("openrepair/data", "openrepairdata_v")  # the download holds the final test records
+SOURCE_REASON = "Only the user downloads the repair source or prepares it, because it contains the final test records."
+PREPARE_MODULE = "fix_or_bin.prepare"
+PYTHON_NAME = re.compile(r"(python|py)[\d.]*w?")
+MODULE_FLAG = re.compile(r"-[bBdEhiIOPqRsSuvx]*m")  # Python lets flags be joined, as in -Im
+PREPARE_FILE = re.compile(r"(^|[\\/])fix_or_bin[\\/]prepare\.py$")
+UNREADABLE_PREPARE = re.compile(
+    r"-m\s*['\"]?fix_or_bin\.prepare\b|\b(python|py)[\d.]*(\.exe)?['\"]?\s+['\"]?\S*fix_or_bin[\\/]prepare\.py"
+)
 SHELLS = {"bash", "sh", "zsh", "cmd", "powershell", "pwsh"}
 LEADING_WORDS = {"!", "command", "do", "elif", "else", "env", "exec", "if", "sudo", "then", "time", "until", "while"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
@@ -165,10 +174,33 @@ def check_gh(args: list[str]) -> Result | None:
     return ask(f"This may change something on GitHub (gh {args[0]} {args[1]}).")
 
 
+def script_argument(args: list[str]) -> str:
+    """Return the file Python was asked to run, or "" if it runs a module or inline code."""
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        if args[index].startswith("-c") or MODULE_FLAG.match(args[index]):
+            return ""
+        index += 2 if args[index] in {"-W", "-X"} else 1
+    return args[index] if index < len(args) else ""
+
+
+def runs_prepare(words: list[str]) -> bool:
+    for index, word in enumerate(words):
+        rest = words[index + 1 :]
+        joined = MODULE_FLAG.match(word)
+        if joined and (word[joined.end() :] or "".join(rest[:1])) == PREPARE_MODULE:
+            return True
+        if PYTHON_NAME.fullmatch(program_name(word)) and PREPARE_FILE.search(script_argument(rest)):
+            return True
+    return False
+
+
 def check_words(words: list[str]) -> Result | None:
     words = strip_prefixes(words)
     if not words:
         return None
+    if runs_prepare(words):
+        return deny(SOURCE_REASON)
     program, args = program_name(words[0]), words[1:]
     if program == "git":
         return check_git(args)
@@ -185,10 +217,14 @@ def check(command: str) -> Result | None:
     """Return the strictest decision for a command, or None if it is fine."""
     if FINAL_TEST_FOLDER in command.lower():
         return deny("The final test data is off limits. Only the user runs it, at the end of a milestone.")
+    if any(marker in command.lower() for marker in SOURCE_MARKERS):
+        return deny(SOURCE_REASON)
     command = without_documents(command)
     try:
         results = [check_words(words) for words in split_commands(command)]
     except ValueError:
+        if UNREADABLE_PREPARE.search(command):
+            return deny(SOURCE_REASON)
         if re.search(r"\bgit\b.*(\bpush\b|--no-verify)|\bgh\b", command, re.DOTALL):
             return ask("This command may upload to GitHub, but it could not be read reliably.")
         return None

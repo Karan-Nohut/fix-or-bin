@@ -118,6 +118,47 @@ ALLOWED = (
 )
 
 
+SOURCE_BLOCKED = (
+    # Downloading the source, which holds the final test records
+    "curl -O https://example.invalid/openrepair/data/file.zip",
+    "wget https://example.invalid/OpenRepair/Data/file.zip",
+    "Invoke-WebRequest -Uri https://example.invalid/openrepair/data -OutFile a.zip",
+    "git clone https://example.invalid/openrepair/data",
+    "gh api repos/openrepair/data/contents",
+    "python -c \"import urllib.request as u; u.urlretrieve('https://example.invalid/openrepair/data')\"",
+    "curl -o a.csv https://example.invalid/OpenRepairData_v0.3.csv",
+    "python - <<'EOF'\nurl = 'https://example.invalid/openrepair/data'\nEOF",
+    # Running the prepare command
+    "python -m fix_or_bin.prepare",
+    "python -mfix_or_bin.prepare",
+    "python -Im fix_or_bin.prepare",
+    "uv run python -m fix_or_bin.prepare --help",
+    r".venv\Scripts\python.exe -m fix_or_bin.prepare",
+    r"& C:\dev\fix-or-bin\.venv\Scripts\python.exe -m fix_or_bin.prepare",
+    'bash -c "python -m fix_or_bin.prepare"',
+    'powershell -Command "python -m fix_or_bin.prepare"',
+    "cd src && PYTHONPATH=. py -3.11 -m 'fix_or_bin.prepare'",
+    "$out = python -m fix_or_bin.prepare 2>&1",
+    "python src/fix_or_bin/prepare.py",
+    r"py -3.11 -X utf8 src\fix_or_bin\prepare.py",
+    "uv run python3.11 -u ./src/fix_or_bin/prepare.py --out data",
+    # Commands that cannot be parsed
+    "python -m fix_or_bin.prepare 'unclosed",
+    "python -mfix_or_bin.prepare 'unclosed",
+    "python src/fix_or_bin/prepare.py 'unclosed",
+)
+
+SOURCE_ALLOWED = (
+    "python -m pytest tests/unit/test_prepare.py",
+    "python -m mypy src/fix_or_bin/prepare.py",
+    "git add src/fix_or_bin/prepare.py",
+    "cat src/fix_or_bin/prepare.py",
+    'git commit -m "docs: explain fix_or_bin.prepare"',
+    "python -m fix_or_bin.cli lamp",
+    "python -m ruff check src/fix_or_bin/prepare.py",
+)
+
+
 def decide(command: str) -> str | None:
     result = guard.check(command)
     return result.decision if result else None
@@ -133,6 +174,18 @@ class GuardTest(unittest.TestCase):
             for command in commands:
                 with self.subTest(command=command):
                     self.assertEqual(decide(command), expected)
+
+    def test_source_data_is_left_to_the_user(self) -> None:
+        for expected, commands in (("deny", SOURCE_BLOCKED), (None, SOURCE_ALLOWED)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(decide(command), expected)
+
+    def test_source_data_reason(self) -> None:
+        result = guard.check("python -m fix_or_bin.prepare")
+        assert result is not None
+        self.assertIn("Only the user downloads", result.reason)
+        self.assertIn("final test records", result.reason)
 
     def test_command_after_a_document_is_still_checked(self) -> None:
         self.assertEqual(decide("cat <<'EOF' > a.md\ntext\nEOF\ngit push --force"), "deny")
