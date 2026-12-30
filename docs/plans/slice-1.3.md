@@ -28,7 +28,8 @@ Counted in the older UK records only (up to 31 July 2025), without the app's cod
 
 - Spaces around the value are ignored. Blank means `None`: no reason recorded. It is never counted as a reason.
 - Any other text becomes `Other reason`. The record still counts towards the odds. The loader logs how many there were in one line containing `unrecognised repair_barrier_if_end_of_life` and the number, never the text.
-- A reason on a record that is not "End of life" is ignored.
+- A reason on a record that is not "End of life" is ignored: the loader sets `barrier` to `None` and logs nothing.
+- The log line is left out when there is nothing to report. The literal text `Other reason` is a normal value, not an unrecognised one.
 - Only UK records count, as for the odds.
 
 These lines come straight after the `Unknown outcome` line. Everything else in the output stays the same:
