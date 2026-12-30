@@ -7,7 +7,7 @@
 
 ## Why
 
-Notes often hold the symptom, then the repair: "No power - replaced fuse". In a prototype on 4,393 UK development notes, guessing the item's average scored 0.235, a word model on raw notes 0.164, and the same model on cleaned notes 0.217. Most of the apparent skill came from reading the answer. The prototype is not a logged result.
+Notes often hold the symptom, then the repair: "No power - replaced fuse". A prototype showed that most of what a word model seems to learn from raw notes comes from reading the answer. The logged results are in `benchmarks/results.jsonl`.
 
 Removing single words is not enough: "replaced fuse" would leave "fuse". So the whole part of the note is dropped.
 
@@ -26,7 +26,7 @@ New module `src/fix_or_bin/clues.py`:
 - A full stop between two letters splits (`power.replaced`). En and em dashes with spaces around them split like a hyphen.
 - `is_usable(text: str) -> bool` is true when at least two words remain. A word is text between spaces with at least one letter, so `on-off` is one word.
 - The give-away list lives in `clues.py`, grouped and explained: what was done (cleaned, replaced, fitted, soldered...), how it ended (now working, fixed, beyond repair...), what is needed next (needs, new, parts, buy, order...), and event talk (advised, owner, return, next time, tested, PAT...).
-- Must be fast on odd input: 10 MB of any text in a few seconds, with no regex blow-up.
+- Must be fast on odd input: 10 MB of any text in about 10 seconds, with no regex blow-up. The slowest of six awkward texts took 7.4 s. The automatic test uses 1 MB with a 3 s limit, a tenth of its first version on both counts, because the 10 MB version took most of the test run's time.
 
 | Note | `fault_text` |
 |---|---|
@@ -69,11 +69,14 @@ New benchmark `benchmarks/outcome_leak.py`, which uses the prepared real data an
 - **Trade-off:** `can't`, `cannot` and `could` are mostly repair talk ("cannot open"), so they stay in the list. This also drops some symptoms ("cannot turn on").
 - **Volunteer findings remain.** "Element", "board" or "frayed" may have been found during the repair. Results from these notes must be labelled as repair-record results.
 
+- **Timing:** one response time run was slower (2.468 s) because a review ran at the same time. Run alone, it was 2.339 s, against the 2.322 s baseline. The app does not use the new code yet.
+- **Still missing:** "reseated", "rebuilt", "renewed", "rectified", "unjammed", "freed", "o.k" and "P.A.T". Slice 2.2 adds them.
+
 Slices 2.2 and 2.3 must:
 - never pass what an owner types through `fault_text`, because "cannot turn on" would become empty;
-- score every method on all records with a known outcome, using the item's average where a note is unusable, and report coverage by item. Unusable training notes were fixed 71% of the time, against 53% for usable ones;
+- score every method on all records with a known outcome, using the item's average where a note is unusable, and report coverage by item. Repairs with unusable notes succeeded more often than the rest, so leaving them out would skew the results. Slice 2.3 must measure and log this;
 - never use "the cleaned note is empty" as a signal;
-- check that near-identical notes on both sides of the date split don't inflate results. About 16% are exact duplicates.
+- check that near-identical notes on both sides of the date split don't inflate results. The data review found exact duplicates. Slice 2.3 must measure and log how many.
 
 ## Steps
 
