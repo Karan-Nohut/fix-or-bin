@@ -74,3 +74,33 @@ def test_clean_file_logs_no_warnings(tmp_path: Path, caplog: pytest.LogCaptureFi
     load_records(_file(tmp_path, HEADER, _line()))
 
     assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
+
+
+@pytest.mark.parametrize("column", ["repair_status", "product_category", "extra"])
+def test_repeated_column_is_a_data_error(tmp_path: Path, column: str) -> None:
+    header = f"{HEADER},extra,{column}"
+    path = _file(tmp_path, header, f"{_line()},x,End of life")
+
+    with pytest.raises(DataError, match=f"repeated column.*{column}"):
+        load_records(path)
+
+
+@pytest.mark.parametrize("status", ["fixed", " Fixed"])
+def test_repair_status_must_match_exactly(tmp_path: Path, status: str) -> None:
+    result = load_records(_file(tmp_path, HEADER, _line(status=status)))
+
+    assert (result.records, result.rejected) == ((), 1)
+
+
+def test_cannot_read_gives_the_system_reason_without_the_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "records.csv"
+
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(Path, "open", denied)
+
+    with pytest.raises(DataError) as raised:
+        load_records(path)
+
+    assert str(raised.value) == "cannot read records.csv: Permission denied"

@@ -3,6 +3,7 @@
 import csv
 import logging
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -89,7 +90,9 @@ def load_records(path: Path) -> LoadResult:
     except FileNotFoundError as error:
         raise DataError(f"file not found: {path.name}") from error
     except OSError as error:
-        raise DataError(f"cannot read {path.name}") from error
+        # str(error) would show the full path; strerror is only the reason.
+        reason = f": {error.strerror}" if error.strerror else ""
+        raise DataError(f"cannot read {path.name}{reason}") from error
     except UnicodeDecodeError as error:
         raise DataError(f"{path.name} is not valid UTF-8") from error
 
@@ -128,6 +131,9 @@ def _check_columns(columns: list[str], file_name: str) -> None:
     missing = [name for name in REQUIRED_COLUMNS if name not in columns]
     if missing:
         raise DataError(f"{file_name}: missing columns: {', '.join(missing)}")
+    repeated = [name or "(blank)" for name, count in Counter(columns).items() if count > 1]
+    if repeated:
+        raise DataError(f"{file_name}: repeated column names: {', '.join(repeated)}")
 
 
 def _to_record(columns: list[str], fields: list[str], used_ids: set[str]) -> RepairRecord:
