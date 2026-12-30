@@ -25,7 +25,8 @@ param(
     [switch]$Check,
     [switch]$Undo,
     [string]$Account = 'fix-or-bin-agent',
-    [string]$Project = (Split-Path $PSScriptRoot -Parent),
+    # Default: the project this script is in.
+    [string]$Project,
     # Places whose direct subfolders get locked. Default: every attached drive, and the project's parent.
     [string[]]$SearchIn
 )
@@ -129,6 +130,8 @@ function Write-Finding([string]$What, [string]$Outcome, [string]$Wanted) {
 }
 
 if (@($Apply, $Check, $Undo | Where-Object { $_ }).Count -gt 1) { throw 'Choose one of -Apply, -Check and -Undo.' }
+# Set here because Windows PowerShell leaves $PSScriptRoot empty in a parameter's default under -File.
+if (-not $Project) { $Project = Split-Path $PSScriptRoot -Parent }
 $Project = Get-PlainPath $Project
 $HeldBack = Get-PlainPath $HeldBack
 if ((Test-Inside $HeldBack $Project) -or (Test-Inside $Project $HeldBack)) {
