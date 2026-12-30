@@ -2,7 +2,7 @@
 
 Describe a broken household item and see how often similar items were really repaired, why some repairs failed, and where to go next.
 
-**Status:** early. A command line tool shows repair odds from UK community repair records once you have prepared the data. Without it, the numbers are made up. See the [requirements](.claude/prds/fix-or-bin.prd.md).
+**Status:** early. A command line tool shows repair odds, and why end-of-life items could not be repaired, from UK community repair records once you have prepared the data. Without it, the numbers are made up. See the [requirements](.claude/prds/fix-or-bin.prd.md).
 
 ## Try it
 After setting up the environment (see [Run the checks](#run-the-checks)), run:

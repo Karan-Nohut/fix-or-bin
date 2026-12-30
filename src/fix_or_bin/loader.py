@@ -53,6 +53,21 @@ class RepairStatus(Enum):
 _STATUSES = {status.value: status for status in RepairStatus}
 
 
+class Barrier(Enum):
+    """Why an end-of-life item could not be repaired. The order breaks ties in the output."""
+
+    NO_PARTS = "Spare parts not available"
+    PARTS_TOO_EXPENSIVE = "Spare parts too expensive"
+    NO_WAY_TO_OPEN = "No way to open product"
+    NO_INFORMATION = "Repair information not available"
+    NO_EQUIPMENT = "Lack of equipment"
+    WORN_OUT = "Product too worn out"
+    OTHER = "Other reason"
+
+
+_BARRIERS = {barrier.value: barrier for barrier in Barrier}
+
+
 # Slots make the hundreds of thousands of records in the real file quicker to build.
 @dataclass(frozen=True, slots=True)
 class RepairRecord:
@@ -62,6 +77,7 @@ class RepairRecord:
     problem: str
     country: str
     event_date: date
+    barrier: Barrier | None
 
 
 @dataclass(frozen=True)
@@ -110,6 +126,12 @@ def _load(rows: Iterator[Row], file_name: str) -> LoadResult:
             records.append(record)
     if rejected:
         logger.warning("rows rejected in total: %d", rejected)
+    if validator.unrecognised_barriers:
+        # Only the number: the text itself comes from the file and could hold anything.
+        logger.warning(
+            "unrecognised repair_barrier_if_end_of_life, counted as Other reason: %d",
+            validator.unrecognised_barriers,
+        )
     return LoadResult(tuple(records), rejected)
 
 
@@ -150,13 +172,23 @@ class RowValidator:
     def __init__(self, columns: list[str], file_name: str) -> None:
         _check_columns(columns, file_name)
         self._width = len(columns)
-        names = ("id", "product_category", "repair_status", "event_date", "problem", "country")
+        names = (
+            "id",
+            "product_category",
+            "repair_status",
+            "event_date",
+            "problem",
+            "country",
+            "repair_barrier_if_end_of_life",
+        )
         self._pick = itemgetter(*(columns.index(name) for name in names))
+        # Counted here and left to the caller to log, as this class also runs over the whole download.
+        self.unrecognised_barriers = 0
 
     def to_record(self, fields: list[str], used_ids: set[str]) -> RepairRecord:
         if len(fields) != self._width:
             raise RejectedRow("wrong number of fields")
-        row_id, category, status_text, date_text, problem, country = self._pick(fields)
+        row_id, category, status_text, date_text, problem, country, barrier_text = self._pick(fields)
         if not row_id.strip():
             raise RejectedRow("empty id")
         if not category.strip():
@@ -166,7 +198,20 @@ class RowValidator:
         status = _STATUSES.get(status_text)
         if status is None:
             raise RejectedRow("unknown repair_status")
-        return RepairRecord(row_id, category, status, problem, country, _to_date(date_text))
+        event_date = _to_date(date_text)
+        # Last, so that a rejected row is never counted as an unrecognised reason.
+        barrier = self._to_barrier(barrier_text) if status is RepairStatus.END_OF_LIFE else None
+        return RepairRecord(row_id, category, status, problem, country, event_date, barrier)
+
+    def _to_barrier(self, text: str) -> Barrier | None:
+        name = text.strip()
+        if not name:
+            return None
+        barrier = _BARRIERS.get(name)
+        if barrier is None:
+            self.unrecognised_barriers += 1
+            return Barrier.OTHER
+        return barrier
 
 
 def _check_columns(columns: list[str], file_name: str) -> None:

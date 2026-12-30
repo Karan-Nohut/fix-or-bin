@@ -285,6 +285,7 @@ def _real_odds() -> str:
         "Repairable, but not fixed: 6 of 31 (19%)",
         "End of life: 5 of 31 (16%)",
         "Unknown outcome: 0 (left out of the percentages)",
+        "Why end-of-life items could not be repaired: not enough data (0 reasons recorded, at least 30 needed).",
         "Based on 31 UK repair records from community repair events, up to 31 July 2025.",
         *REAL_LINES,
     ]

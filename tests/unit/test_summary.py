@@ -2,12 +2,14 @@ from datetime import date
 
 import pytest
 
-from fix_or_bin.loader import RepairRecord, RepairStatus
+from fix_or_bin.loader import Barrier, RepairRecord, RepairStatus
 from fix_or_bin.summary import Summary, percentage, summarise
 
 
-def _record(status: RepairStatus, category: str = "Lamp", country: str = "GBR") -> RepairRecord:
-    return RepairRecord("a", category, status, "", country, date(2024, 3, 15))
+def _record(
+    status: RepairStatus, category: str = "Lamp", country: str = "GBR", barrier: Barrier | None = None
+) -> RepairRecord:
+    return RepairRecord("a", category, status, "", country, date(2024, 3, 15), barrier)
 
 
 def test_counts_only_the_exact_category() -> None:
@@ -27,3 +29,12 @@ def test_counts_only_the_exact_category() -> None:
 )
 def test_percentage_rounds_exact_halves_up(count: int, total: int, expected: int) -> None:
     assert percentage(count, total) == expected
+
+
+def test_reasons_are_most_common_first_with_ties_in_enum_order() -> None:
+    barriers = [Barrier.OTHER, Barrier.NO_PARTS, Barrier.WORN_OUT, Barrier.WORN_OUT, None]
+
+    summary = summarise([_record(RepairStatus.END_OF_LIFE, barrier=barrier) for barrier in barriers], "Lamp")
+
+    assert summary.reasons == ((Barrier.WORN_OUT, 2), (Barrier.NO_PARTS, 1), (Barrier.OTHER, 1))
+    assert (summary.end_of_life, summary.reasons_recorded) == (5, 4)
