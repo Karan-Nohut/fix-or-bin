@@ -1,6 +1,6 @@
 # Slice 1.2: odds from real UK repairs
 
-**Status:** waiting for approval. No code written and no records downloaded.
+**Status:** approved by the user on 30 December 2026, including holding back the newest year.
 
 **Goal:** `python -m fix_or_bin lamp` shows how often lamps were really fixed at UK community repair events.
 
@@ -63,8 +63,63 @@ Volunteers did these repairs, so your own result may differ.
 Data: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0. Filtered to UK records by Fix or Bin.
 ```
 
+## Public interface
+
+Everything in slice 1.1 stays, unless changed here. The acceptance tests use only this section and the slice 1.1 interface.
+
+**Settings, `fix_or_bin.config`**
+- `Source`: frozen dataclass with `url: str`, `file_name: str`, `sha256: str`, `size: int`, `records: int`. `SOURCE` holds the values above.
+- `HELD_BACK_FROM = date(2025, 8, 1)`. Records from this date on are held back.
+- `PROJECT_ROOT: Path`
+- `prepared_path() -> Path`: the environment variable `FIX_OR_BIN_DATA` if set, otherwise `data/repairs.csv` in the project. Tests set the variable, so real data on the PC never affects them.
+
+**Loader:** `RepairRecord` also has `country: str` and `event_date: date`.
+
+**Showing odds, `fix_or_bin.cli.main(argv=None, data_path=SAMPLE_PATH)`**
+- If the file at `prepared_path()` exists, it is used, with the real wording. Otherwise `data_path` is used, with the sample wording.
+- "Based on" and the outcome counts cover `GBR` records only.
+- The prepared file has a companion with the same name ending `.meta.json`: `{"records": <int>, "source_sha256": <str>}`. The prepared file counts as damaged if the companion is missing or unreadable, the record count differs, or any row is rejected. Then the exit code is 1, stdout is empty, and stderr contains `damaged` and `prepare`.
+- Real wording, replacing the last two sample lines. The date is the day before `HELD_BACK_FROM`:
+
+```
+Based on 44 UK repair records from community repair events, up to 31 July 2025.
+Volunteers did these repairs, so your own result may differ.
+Data: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0. Filtered to UK records by Fix or Bin.
+```
+
+- Sample wording is unchanged from slice 1.1.
+
+**Preparing data, `python -m fix_or_bin.prepare <held-back folder>`**
+- `fix_or_bin.prepare.main(argv: list[str] | None = None, source: Source = SOURCE, fetch: Callable[[str, Path], None] = download) -> int`
+- `fetch(url, destination)` saves the file and raises `OSError` on failure. Tests pass a fake one.
+- The older records go to `prepared_path()` plus its companion. Held-back records go to `held_back.csv` in the given folder, which is created if needed.
+- Both files keep every source column and value unchanged, as UTF-8.
+- The full download is saved next to the prepared file as `download.partial`. A leftover one from a killed run is deleted at the start.
+- Output files are written under temporary names, read back, then renamed. After any failure, no new or partial file remains, and an older prepared file is left as it was.
+
+| Case | Exit code | stderr contains |
+|---|---|---|
+| No folder given, or more than one | 2 | `held-back folder` |
+| Folder inside the project | 2 | `outside the project` |
+| `held_back.csv` already exists there | 2 | `already exists` |
+| Download fails | 1 | `download` |
+| Wrong size or fingerprint | 1 | `fingerprint` |
+| Separate count differs from `source.records` | 1 | `count` |
+| Kept + held back + rejected differs | 1 | `add up` |
+| A field contains the start of another record | 1 | `merged` |
+| More than 1% rejected | 1 | `rejected` |
+| An item has no UK records among the older ones | 1 | the item name |
+| Disk full or file not writable | 1 | `write` |
+
+The three exit-code-2 cases are checked before anything is downloaded. Checks run in the table's order, except that `merged` is checked before `add up`, because it explains the cause better.
+
+On success, stdout shows the number of kept, held-back and rejected records, rejected counts by reason, and the number of kept UK records for each item. No output or log ever contains row contents, or anything about held-back records except their number.
+
+**Benchmark, `python benchmarks/response_time.py`:** times the whole command for each item and appends one line to `benchmarks/results.jsonl` with `date`, `commit`, `data_version`, `seed`, `sample_size`, `metric`, `baseline` and `result`. It refuses to run without prepared data.
+
 ## Rules
 
+- A record start is a line beginning with an id such as `abc-123` and a comma, with or without quotes around the id.
 - Only records with country `GBR` count towards the odds. Records from other countries stay in the file, so they can be compared later.
 - With no prepared file, the tool uses the made-up sample and says "sample data", as now. With a damaged prepared file it stops with an error. It never swaps in the sample silently.
 - The minimum of 30 known outcomes still applies.
