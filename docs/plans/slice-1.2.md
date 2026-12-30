@@ -1,0 +1,108 @@
+# Slice 1.2: odds from real UK repairs
+
+**Status:** waiting for approval. No code written and no records downloaded.
+
+**Goal:** `python -m fix_or_bin lamp` shows how often lamps were really fixed at UK community repair events.
+
+**Metric:** response time, measured over 20 runs per item. This is the first working version, so it sets the baseline. Accuracy cannot be measured until there is a prediction to test.
+
+**Not included:** reasons repairs failed, web page, search, predictions, agents.
+
+## Source
+
+- Open Repair Alliance, `OpenRepairData_v0.3_aggregate_202607_eee.csv`, licensed CC BY-SA 4.0
+- Pinned to commit `d1b2ab5a7b05c96645f5d4afec7951fc912639e1`, so the file cannot change under us. It was already corrected once, on 17 October 2026.
+- Expected size 80,391,622 bytes, SHA-256 `c1362071b53405619e1fa89f8a0b6d0c6ebdfec71b6002e3458223654a29a157`
+- Expected records: 416,282, from the publisher's README
+
+## Keeping the final test data away from agents
+
+The source is released once a year, in October. The next release is due around October 2027, too late for the two-week goal. So there are two tests:
+
+| Test | Records | When |
+|---|---|---|
+| Held-back test | Current file, events from 1 August 2025 to 31 July 2026 | End of a milestone, run by the user |
+| Clean test | New events in the next release | After it is published, run by the user |
+
+The held-back test is good but not perfect: early analysis for the PRD already used the whole file. Any result from it must say so.
+
+How it works:
+1. Agents write and test the download command using small made-up files only.
+2. **Only the user runs it on the real file.** They choose the held-back folder when they run it, so its location is not in the code.
+3. The command checks the fingerprint, then writes two files: older records to `data/`, which git ignores, and held-back records to the user's folder.
+4. It deletes the full file, even if a later step fails.
+5. For held-back records it shows only how many there are. Nothing about their items, outcomes or text is printed or logged.
+6. Agents never download the source file themselves, because it contains the held-back records.
+
+Later slices split the older records again: up to 31 July 2024 for training, and 1 August 2024 to 31 July 2025 for development.
+
+## No records lost
+
+The command stops with an error, and writes neither file, unless all of these hold:
+
+1. The fingerprint matches.
+2. A separate count, which looks for lines that start with a record id and does not use the CSV reader, equals 416,282.
+3. Older records + held-back records + rejected rows equals the same number.
+4. No loaded field contains a line that looks like the start of another record. This catches stray quotes that merge rows.
+5. No more than 1% of rows are rejected. Rejected rows are counted by reason, never shown.
+
+Each output file is read back and counted before the command reports success.
+
+## What the user sees
+
+The numbers below only show the layout.
+
+```
+Lamp
+Fixed: 24 of 40 (60%)
+Repairable, but not fixed: 10 of 40 (25%)
+End of life: 6 of 40 (15%)
+Unknown outcome: 4 (left out of the percentages)
+Based on 44 UK repair records from community repair events, up to 31 July 2025.
+Volunteers did these repairs, so your own result may differ.
+Data: Open Repair Alliance (https://openrepair.org), CC BY-SA 4.0. Filtered to UK records by Fix or Bin.
+```
+
+## Rules
+
+- Only records with country `GBR` count towards the odds. Records from other countries stay in the file, so they can be compared later.
+- With no prepared file, the tool uses the made-up sample and says "sample data", as now. With a damaged prepared file it stops with an error. It never swaps in the sample silently.
+- The minimum of 30 known outcomes still applies.
+- Dates, the source address and the fingerprint live in config.
+- No new dependencies. Tests use no network and no real records.
+
+## Pass or fail
+
+1. All four checks pass, with at least 80% coverage.
+2. Only `GBR` records count. The same records from another country change nothing.
+3. Records dated 31 July 2025 go to the older file. Records dated 1 August 2025 go to the held-back file.
+4. Each of the five "no records lost" rules has a test that breaks it and sees the command stop, with neither file written.
+5. The full download is deleted after success and after failure.
+6. Held-back contents never appear in output, logs or error messages. Only the count does.
+7. The command refuses a held-back folder inside the project, and refuses to overwrite existing held-back data.
+8. Real results show the record count, "UK", the end date, the limits and the credit. They never say "sample data".
+9. Sample results still say "sample data" and never look like real ones.
+10. A missing prepared file, a damaged one, a failed download and a full disk each give a clear message.
+11. Git contains no real records.
+12. After the user's run, the five items' counts match a separate count made without the app's code.
+13. Response time is in `benchmarks/results.jsonl`, with the sample size.
+
+## Changes to slice 1.1
+
+- The sample's 30 German, French and Polish records become `GBR`, and six new foreign records are added that must be ignored. The displayed sample numbers stay the same.
+- Two acceptance tests change because the user chose UK records only: the one expecting every country to count, and the one expecting 198 sample rows. The tester changes them, not the coder.
+
+## Checked and not checked
+
+- **Checked:** column names, the four outcomes, the date format, and that the pinned link answers with the right size.
+- **Not checked until the user's run:** the exact names of the five items, how many UK records each has, how many rows are rejected, and whether the published count is exact.
+
+If an item name does not match, the odds would wrongly say "not enough data". So the command also stops if any of the five items has no UK records.
+
+## Steps
+
+1. Tester writes failing tests. Coder builds. Manager checks.
+2. Reviews: Python, plus `ecc:mle-reviewer` for the data split and `ecc:security-reviewer` for the download.
+3. The user runs one command. It downloads about 80 MB.
+4. Manager checks the real counts and response time using the older records only.
+5. Lead review, then ask before pushing.
