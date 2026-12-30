@@ -2,7 +2,16 @@
 
 Describe a broken household item and see how often similar items were really repaired, why some repairs failed, and where to go next.
 
-**Status:** planning. Nothing is usable yet. See the [requirements](.claude/prds/fix-or-bin.prd.md).
+**Status:** first slice. A command line tool shows repair odds from made-up sample data; there is no real data yet. See the [requirements](.claude/prds/fix-or-bin.prd.md).
+
+## Try it
+After setting up the environment (see [Run the checks](#run-the-checks)), run:
+
+```
+python -m fix_or_bin lamp
+```
+
+The items are lamp, vacuum, laptop, toaster and kettle. **The numbers are made up** for testing. They are not real repairs, so do not use them to decide anything.
 
 ## Why
 Guides explain how to repair things, but rarely how likely a repair is to work. Fix or Bin will answer that using recorded outcomes from community repair events, starting with lamps, vacuums, laptops, toasters and kettles in London.
@@ -22,6 +31,8 @@ You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Install the 
 ```
 uv sync
 ```
+
+Warning: if the environment variable `UV_PROJECT_ENVIRONMENT` is set, `uv sync` replaces the environment at that path, so clear it first.
 
 Turn the environment on. In Windows PowerShell:
 
