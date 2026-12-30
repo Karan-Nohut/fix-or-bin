@@ -154,7 +154,7 @@ On success, stdout shows the number of kept, held-back and rejected records, rej
 ## Checked and not checked
 
 - **Checked:** column names, the four outcomes, the date format, and that the pinned link answers with the right size.
-- **Checked after the user's run on 30 December 2026:** the published count is exact, no older row was rejected, and every id has the form `abc_123`. The prepared file holds 319,368 records up to 31 July 2025, of which 85,577 are from the UK.
+- **Checked after the user's run on 30 December 2026:** the published count is exact, no older row was rejected, and every older id has the form `abc_123`. The prepared file holds 319,368 records up to 31 July 2025, of which 85,577 are from the UK.
 - **UK records per item, matching a separate count made without the app's code:** lamp 7,405, vacuum 6,833, laptop 5,353, toaster 2,869, kettle 2,353.
 
 If an item name does not match, the odds would wrongly say "not enough data". So the command also stops if any of the five items has no UK records.
