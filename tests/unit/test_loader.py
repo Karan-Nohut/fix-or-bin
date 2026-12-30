@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from fix_or_bin.config import CSV_FIELD_LIMIT
 from fix_or_bin.loader import DataError, load_records
 
 HEADER = (
@@ -24,7 +25,7 @@ def _file(directory: Path, *lines: str) -> Path:
 
 @pytest.mark.parametrize(
     "bad_line",
-    [_line(problem="x" * 200_000), _line(problem='"never closed'), _line(problem='"a"b')],
+    [_line(problem="x" * (CSV_FIELD_LIMIT + 1)), _line(problem='"never closed'), _line(problem='"a"b')],
     ids=["huge field", "unterminated quote", "text after quote"],
 )
 def test_broken_csv_is_a_data_error(tmp_path: Path, bad_line: str) -> None:
