@@ -1,6 +1,7 @@
 """Check a downloaded file and split it by date, proving that no record was lost.
 
 Nothing here may log or report what a row contains, and held-back rows are only ever counted.
+The one exception is the shape of older records' ids, given when the record count is wrong.
 """
 
 import csv
@@ -11,17 +12,24 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
+from itertools import groupby
 from pathlib import Path
 
 from fix_or_bin.config import COUNTRY, HELD_BACK_FROM, ITEMS, Source
 from fix_or_bin.loader import DataError, RejectedRow, Row, RowValidator, read_rows
 
-# The publisher's schema: lowercase letters, a hyphen, digits.
-_ID = r"[a-z]+-[0-9]+"
+# The id format is not documented. The last joiner keeps error codes such as "E18," out.
+# Each repeat must start with a joiner, so a failed match cannot backtrack badly.
+_ID = r"[A-Za-z]+(?:[-_][A-Za-z]+)*[-_][0-9]+"
 _RECORD_START = rf'(?:{_ID}|"{_ID}"),'
 _LINE_START = re.compile(_RECORD_START.encode("ascii"))
 _INSIDE_FIELD = re.compile(rf"[\r\n]{_RECORD_START}")
 _MAX_REJECTED_PERCENT = 1
+_DATE_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_SHAPE_PUNCTUATION = "-_.:/ "
+_SHAPE_LENGTH = 20
+_SHAPES_SHOWN = 10
 
 
 class PrepareError(Exception):
@@ -54,7 +62,7 @@ def split_source(download: Path, source: Source, outputs: Outputs) -> SplitRepor
     if found != source.records:
         raise PrepareError(
             f"The record count of the downloaded file is wrong: expected {source.records}, found {found}. "
-            "Nothing was saved; report this to the developers."
+            f"Nothing was saved; report this to the developers. {_diagnose_ids(download)}"
         )
     try:
         # Closed even after a failure: Windows cannot delete a download that is still open.
@@ -80,6 +88,53 @@ def count_record_starts(path: Path) -> int:
     """Count lines that start with a record id, without the CSV reader, to check what that reader finds."""
     with path.open("rb") as handle:
         return sum(1 for line in handle if _LINE_START.match(line))
+
+
+def _diagnose_ids(path: Path) -> str:
+    """Describe the ids without showing any, so that the user can safely paste the message in public."""
+    total = 0
+    shapes: Counter[str] = Counter()
+    try:
+        with closing(read_rows(path)) as rows:
+            header = next(rows, None)
+            columns = [] if header is None else header.fields
+            found = "id" in columns and "event_date" in columns
+            for row in rows:
+                total += 1
+                # A row of the wrong width is skipped, as its fields may have moved or hold parts of other rows.
+                if found and len(row.fields) == len(columns) and _is_older(row.fields[columns.index("event_date")]):
+                    shapes[_shape(row.fields[columns.index("id")])] += 1
+    except DataError:
+        return "The file could not be read as CSV, so there are no id shapes."
+    ids = _describe_ids(columns.index("id"), shapes) if found else "There is no id or event_date column."
+    return f"{ids} The CSV reader found {total} records."
+
+
+def _describe_ids(position: int, shapes: Counter[str]) -> str:
+    if not shapes:
+        return f"The id column is number {position + 1}. No older records were found, so there are no id shapes."
+    common = ", ".join(f'"{shape}" ({count})' for shape, count in shapes.most_common(_SHAPES_SHOWN))
+    return f"The id column is number {position + 1}. Common id shapes: {common}."
+
+
+def _is_older(text: str) -> bool:
+    """Only a real date before the split counts. Anything doubtful is treated as held back."""
+    if not _DATE_SHAPE.fullmatch(text):
+        return False
+    try:
+        return date.fromisoformat(text) < HELD_BACK_FROM
+    except ValueError:
+        return False
+
+
+def _shape(text: str) -> str:
+    """For example "xy_12" becomes "a_9". Letters of any alphabet and all digits are hidden."""
+    kinds = (
+        "a" if char.isalpha() else "9" if char.isdigit() else char if char in _SHAPE_PUNCTUATION else "?"
+        for char in text
+    )
+    joined = (kind if kind in "a9" else "".join(run) for kind, run in groupby(kinds))
+    return "".join(joined)[:_SHAPE_LENGTH]
 
 
 def _check_fingerprint(download: Path, source: Source) -> None:

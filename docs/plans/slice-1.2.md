@@ -122,7 +122,8 @@ On success, stdout shows the number of kept, held-back and rejected records, rej
 
 ## Rules
 
-- A record start is a line beginning with an id such as `abc-123` and a comma, with or without quotes around the id.
+- A record start is a line beginning with an id and a comma, with or without quotes around the id. An id is letters, `-` or `_`, then digits, such as `abc-123`, `abc_123` or `Ab_cd-123`. The joiner is required, so that an error code such as `E18,` at the start of a line in a problem description isn't counted.
+- The first real run (30 December 2026) found 0 record starts, because the plan had assumed `abc-123` only. Nothing was saved. If the count is wrong again, the error also gives the `id` column's position and the most common id shapes among records before `HELD_BACK_FROM`: letters become `a`, digits become `9`, repeats are joined. It never shows an id. This is the one exception to "no row contents".
 - Only records with country `GBR` count towards the odds. Records from other countries stay in the file, so they can be compared later.
 - With no prepared file, the tool uses the made-up sample and says "sample data", as now. With a damaged prepared file it stops with an error. It never swaps in the sample silently.
 - The minimum of 30 known outcomes still applies.

@@ -99,7 +99,7 @@ def test_the_project_and_its_folders_are_inside() -> None:
         (b"id,problem\n", 0),
         (b'id,x\nabc-1,a\r\n"abcd-22",b\n', 2),
         (b"abc-1,no newline at the end", 1),
-        (b'ABC-1,x\nabc1,x\nabc-,x\n-1,x\nabc-1 ,x\n abc-1,x\n"abc-1,x\n""abc-1"",x\nabc-1\n', 0),
+        (b'abc--1,x\n_abc1,x\nabc1,x\nabc-,x\n-1,x\nabc-1 ,x\n abc-1,x\n"abc-1,x\n""abc-1"",x\nabc-1\n', 0),
         (b"abc-1,\xff\xfe\n", 1),
     ],
     ids=["empty", "header only", "quoted or not", "no final newline", "not record starts", "not UTF-8"],
